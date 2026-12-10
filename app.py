@@ -2340,6 +2340,7 @@ def sheet_changed_hint():
 
 def page_sync():
     page_title("Sync from sheet")
+    auto_sync_status()
     st.caption("Fill in the data sheet (Excel file or Google Sheet), save it, then load **all its tabs at once** here. "
                "You always see a preview first - nothing changes until you press Apply.")
     env_default = os.environ.get("DATA_SHEET", "").strip().strip('"')
@@ -2458,6 +2459,90 @@ def page_admin_hub():
         fn = {opts[0]: page_sync, opts[1]: page_import, opts[2]: page_quality, opts[3]: page_my_requests}[v]
     embedded(fn)
 
+
+# ---------------- Auto-sync: the Google Sheet is read in the background and its rows are added / updated automatically
+AUTO_USER = {"email": "auto-sync@system", "name": "Auto-sync", "dept": "Leadership", "is_admin": True}
+MAX_AUTO_OPS = 1500        # a sheet that would change more than this at once is left for a person to review
+
+
+@st.cache_resource
+def _auto_state():
+    import threading
+    return {"last": 0.0, "lock": threading.Lock(), "info": None}
+
+
+def auto_sync_settings():
+    """(minutes, sheet link). minutes = 0 means off: needs DATA_SHEET (a Google Sheet link); CMP_AUTO_SYNC_MINUTES overrides the 5-minute default, 0 turns it off."""
+    url = os.environ.get("DATA_SHEET", "").strip().strip('"')
+    if not url.lower().startswith("http"):
+        return 0.0, url
+    try:
+        n = float(os.environ.get("CMP_AUTO_SYNC_MINUTES", "5"))
+    except ValueError:
+        n = 5.0
+    return max(n, 0.0), url
+
+
+def _auto_sync_job(url, state):
+    info = {"at": db.now(), "added": 0, "updated": 0, "skipped": 0, "tabs": [], "error": None}
+    try:
+        tables, _ = sheet_sync.read_workbook(sheet_sync.fetch_google(url))
+        # create_missing=False: a typo in a client name is skipped, never turned into a new client
+        plans, _ = sheet_sync.plan_all(tables, sync_ctx(), "update", False)
+        info["skipped"] = sum(len(p["skipped"]) for p in plans.values())
+        total = sum(len(p["inserts"]) + len(p["updates"]) for p in plans.values())
+        if total > MAX_AUTO_OPS:
+            info["error"] = f"The sheet would change {total} records at once - too many for auto-sync. Use Check the sheet below and apply it by hand."
+        else:
+            for t, p in plans.items():
+                ops = p["inserts"] + p["updates"]
+                if ops:
+                    db.submit(AUTO_USER, "import", t, ops)
+                    info["added"] += len(p["inserts"])
+                    info["updated"] += len(p["updates"])
+                    info["tabs"].append(IMPORT_LABELS[t])
+    except Exception as e:  # noqa
+        info["error"] = str(e)[:300]
+    state["info"] = info
+
+
+def auto_sync_tick():
+    """Called on every page run: starts a background sync when the last one is older than the interval. Never blocks the page."""
+    import threading
+    import time
+    mins, url = auto_sync_settings()
+    if not mins:
+        return
+    state = _auto_state()
+    if time.time() - state["last"] < mins * 60 or not state["lock"].acquire(blocking=False):
+        return
+    state["last"] = time.time()
+
+    def run():
+        try:
+            _auto_sync_job(url, state)
+        finally:
+            state["lock"].release()
+    threading.Thread(target=run, daemon=True).start()
+
+
+def auto_sync_status():
+    mins, _ = auto_sync_settings()
+    if not mins:
+        st.info("🔄 **Auto-sync is off.** Add `DATA_SHEET` (your Google Sheet link) to the environment and everything typed in the sheet is "
+                "loaded into the platform automatically.")
+        return
+    info = _auto_state()["info"]
+    if info is None:
+        return st.info(f"🔄 **Auto-sync is ON** - the Google Sheet is read every {mins:g} minute(s) while the app is in use. First run is on its way.")
+    if info["error"]:
+        return st.warning(f"🔄 Auto-sync tried at {info['at']} but: {info['error']}")
+    got = f"added {info['added']}, updated {info['updated']}" + (f" ({', '.join(info['tabs'])})" if info["tabs"] else " - nothing new")
+    st.success(f"🔄 **Auto-sync is ON** (every {mins:g} min). Last run {info['at']}: {got}."
+               + (f" {info['skipped']} sheet row(s) were skipped - press Check the sheet below to see why." if info["skipped"] else ""))
+
+
+auto_sync_tick()
 
 PERMS = db.get_perms()
 with st.sidebar:
