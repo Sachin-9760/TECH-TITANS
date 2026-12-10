@@ -1,0 +1,6 @@
+streamlit>=1.57
+pandas
+openpyxl
+psycopg[binary]>=3.2
+psycopg_pool>=3.2
+anthropic>=0.40   # optional: lets AI Actions polish drafts with Claude (needs ANTHROPIC_API_KEY)

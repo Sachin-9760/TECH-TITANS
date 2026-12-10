@@ -1,0 +1,16 @@
+# secrets
+.env
+# virtual envs, caches
+venv/
+venv312/
+__pycache__/
+*.pyc
+# local database + client data
+local_pgdata/
+cmp.db
+cmp_demo_backup.db
+backups/
+*.db
+# OS / editor
+.vscode/
+.DS_Store

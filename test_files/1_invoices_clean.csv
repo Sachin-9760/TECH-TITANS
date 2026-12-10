@@ -1,0 +1,4 @@
+client,invoice_ref,month,kind,amount,received,due_date
+Aarav Sharma,T-001,2026-11,Recurring,5000,5000,2026-11-20
+Vivaan Mehta,T-002,2026-11,Recurring,9000,0,2026-11-20
+Aditya Verma,T-003,2026-11,Recurring,35000,10000,2026-11-20

@@ -1,0 +1,4 @@
+client,service,item,promised_qty,completed_qty,extra_qty,billable_extra,assignee_type,assignee,deadline,status,extra_cost
+Aarav Sharma,SEO,Backlinks,10,10,2,False,Vendor,Test Vendor A,2026-12-20,Completed,3000
+Aarav Sharma,SEO,Articles,8,3,0,False,Internal,Isha,2026-11-20,In progress,0
+Vivaan Mehta,SEO,Articles,10,2,0,False,Internal,Isha,2026-11-25,In progress,0

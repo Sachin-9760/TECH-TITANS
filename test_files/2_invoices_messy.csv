@@ -1,0 +1,5 @@
+﻿Client,Invoice_Ref,Month,Kind,Amount,Received,Due Date
+Aarav Sharma,T-101,Dec-2026,recurring,"₹1,00,000","₹50,000",05/11/2026
+Vivaan Mehta,T-102,2026/12,Recurring,"25,000",0,2026-11-05
+Aditya Verma,T-103,2026-12,Recurring,50000,,15-Nov-2026
+Aarav Sharma,T-104,2026-12,Recurring,abc,,2026-12-05

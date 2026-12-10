@@ -1,0 +1,3 @@
+name,contact,services,monthly_cost,payment_terms,paid_status,quality_score,active
+Test Vendor A,a@vendor.test,Backlinks,30000,Net 30,Pending,4.2,True
+Test Vendor B,b@vendor.test,Content,20000,Net 15,Paid,3.5,True
