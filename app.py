@@ -275,6 +275,9 @@ def normalize_import(table, df):
     # explicit object dtype: pandas would otherwise infer str/bool columns and reject the typed values written below
     df = pd.DataFrame({c: pd.Series([None if _blank(v) else (v.strip() if isinstance(v, str) else v) for v in df[c]],
                                     index=df.index, dtype=object) for c in df.columns})
+    for i, r in df.iterrows():      # the heading line pasted into a cell would otherwise become a record (e.g. a client)
+        if any(isinstance(v, str) and len(v) > 25 and sum(1 for n in df.columns if len(n) >= 4 and n in v.lower()) >= 3 for v in r):
+            errs[i] = "this row looks like the column headings pasted into one cell - delete it from the sheet"
     for c in df.columns:
         for i, v in df[c].items():
             if v is None or i in errs:
@@ -296,9 +299,12 @@ def normalize_import(table, df):
                     df.at[i, c] = 1 if (isinstance(v, bool) and v) or t in TRUE else 0
                 elif c in ENUMS or (c == "status" and table in STATUS_ENUMS) or (c == "service" and table == "invoices"):
                     opts = ["Scrub", "AEO-GEO"] if (c == "service" and table == "invoices") else (ENUMS.get(c) or STATUS_ENUMS[table])
-                    df.at[i, c] = next((o for o in opts if o.lower() == str(v).strip().lower()), v)
-            except (ValueError, TypeError, OverflowError):
-                errs[i] = f"'{c}' has an invalid value: {v!r}"
+                    hit = next((o for o in opts if o.lower() == str(v).strip().lower()), None)
+                    if hit is None:         # a value outside the dropdown (e.g. 'deactive') is rejected, never stored
+                        raise ValueError(f"'{c}' has an invalid value: {v!r} (allowed: {', '.join(opts)})")
+                    df.at[i, c] = hit
+            except (ValueError, TypeError, OverflowError) as e:
+                errs[i] = str(e) if "(allowed:" in str(e) else f"'{c}' has an invalid value: {v!r}"
     return df, errs
 
 FILTERS = {
