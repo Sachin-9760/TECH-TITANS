@@ -238,7 +238,7 @@ INT_COLS = {"promised_qty", "completed_qty", "extra_qty", "tenure_months", "foll
 ENUMS = {"kind": ["Recurring", "Additional", "Upsell"], "channel": ["Call", "Email", "WhatsApp", "Meeting", "Other"],
          "paid_status": ["Paid", "Partial", "Pending"], "health": HEALTH, "assignee_type": ["Internal", "Vendor"],
          "line": ["Scrub", "AEO-GEO"], "severity": SEVERITY, "type": FEEDBACK_TYPES, "not_paid_reason": NOT_PAID_REASONS,
-         "role": CONTACT_ROLES, "billing_cycle": BILLING_CYCLES, "renewal_status": RENEWAL_STATUS}
+         "role": CONTACT_ROLES, "billing_cycle": BILLING_CYCLES, "renewal_status": RENEWAL_STATUS, "link_status": REDDIT_STATUS}
 STATUS_ENUMS = {"clients": CLIENT_STATUS, "deliverables": ["Pending", "In progress", "Completed"],
                 "upsells": ["Identified", "Proposed", "Negotiation", "Won", "Lost"], "onboarding": ["Pending", "In progress", "Done"],
                 "complaints": FEEDBACK_STATUS}
@@ -1249,7 +1249,8 @@ IMPORT_LABELS = {"clients": "Clients (Client 360 overview)", "contracts": "Servi
                  "onboarding": "Onboarding checklist", "communications": "Communication log", "contacts": "Contacts"}
 # The import list = the data in the team's Structure & Data Plan, in plan order (Client 360 tabs, then Finance, Feedback, Deliverables/Vendors).
 # Billing summary, health, tenure and every Dashboard number are calculated, so they are never imported.
-IMPORT_LIST = ["clients", "contracts", "contacts", "onboarding", "upsells", "communications", "complaints", "deliverables", "invoices", "vendors"]
+IMPORT_LIST = ["clients", "contracts", "contacts", "onboarding", "upsells", "communications", "complaints", "deliverables", "invoices", "vendors",
+               "reddit_links"]
 IMPORT_MODULE = {"clients": "clients", "contracts": "contracts", "invoices": "billing", "vendors": "vendors", "deliverables": "deliverables",
                  "upsells": "upsell", "reddit_links": "reddit", "onboarding": "onboarding", "communications": "communication",
                  "complaints": "clients", "contacts": "clients"}
@@ -2051,7 +2052,7 @@ def page_deliverables():
     page_title("Deliverables")
     opts = ["✅ Deliverables", "🧩 Work alignment", "🤝 Vendors", "🔗 Reddit tracking"]
     v = section(opts, "deliv_view")
-    box = {opts[0]: ("deliverables", "deliverables"), opts[2]: ("vendors", "vendors")}.get(v)
+    box = {opts[0]: ("deliverables", "deliverables"), opts[2]: ("vendors", "vendors"), opts[3]: ("reddit_links", "Reddit links")}.get(v)
     if box:
         import_box(*box)
     if v == opts[0]:

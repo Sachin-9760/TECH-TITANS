@@ -127,7 +127,10 @@ ID_TABLES = {"clients", "contracts", "invoices", "vendors", "deliverables", "ups
 def _get_pool():
     global _pool
     if _pool is None:
-        _pool = ConnectionPool(DATABASE_URL, min_size=1, max_size=10, open=False, kwargs={"connect_timeout": 15})
+        # check= tests a connection before handing it out, and max_idle/max_lifetime recycle old ones, so a database that
+        # suspends when idle (Neon, Render Postgres) never gives the app a dead connection.
+        _pool = ConnectionPool(DATABASE_URL, min_size=1, max_size=10, open=False, kwargs={"connect_timeout": 15},
+                               check=ConnectionPool.check_connection, max_idle=120, max_lifetime=900, reconnect_timeout=30)
         _pool.open(wait=True, timeout=30)
     return _pool
 
