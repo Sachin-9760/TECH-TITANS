@@ -152,6 +152,43 @@ def polish(draft, instruction="Improve the wording. Keep every fact, name, numbe
         return None, f"{LABELS.get(p, 'AI')} call failed: {e}"
 
 
+def _complete(prompt, max_tokens=900):
+    """One plain text completion from whichever provider is selected. Raises on failure."""
+    p = provider()
+    if p == "claude":
+        import anthropic
+        r = anthropic.Anthropic().messages.create(model=model(), max_tokens=max_tokens, messages=[{"role": "user", "content": prompt}])
+        return "".join(b.text for b in r.content if getattr(b, "type", "") == "text").strip()
+    if p == "gemini":
+        return _gemini(prompt)
+    r = _post(f"{ollama_url()}/api/generate", {"model": model(), "prompt": prompt, "stream": False}, {}, 180)
+    return (r.get("response") or "").strip()
+
+
+def ask(question, facts, history=()):
+    """Answer a question about the tool's own data. `facts` is the text of the data this user may see; the AI is told to use
+    nothing else. Returns (answer, error). Only the question, the last few chat turns and `facts` are sent to the provider."""
+    if not available():
+        return None, setup_hint()
+    chat = "\n".join(f"{'User' if m['role'] == 'user' else 'Assistant'}: {m['content']}" for m in list(history)[-6:])
+    prompt = (
+        "You are the assistant inside a client-management tool of a digital agency. Answer the user's question using ONLY the DATA below.\n"
+        "Rules: never invent a number, name or date. If the DATA does not contain the answer, say so plainly (the user may not have access "
+        "to that part). Amounts are in Indian rupees - write them like Rs 1,25,000. Be short: a direct answer first, then at most a few "
+        "bullet points. Reply in the same language the user wrote (English, Hindi or Hinglish).\n\n"
+        f"Today's date: {date.today().isoformat()}\n\nDATA:\n{facts}\n\n"
+        + (f"Earlier in this chat:\n{chat}\n\n" if chat else "") + f"User question: {question}\nAnswer:")
+    try:
+        out = _complete(prompt)
+        return (out or None), (None if out else "The model returned nothing.")
+    except urllib.error.HTTPError as e:
+        msg = {401: "the key was rejected", 403: "the key was rejected", 404: "model not found - check CMP_AI_MODEL",
+               429: "free limit reached - try again later"}.get(e.code, f"HTTP {e.code}")
+        return None, f"{LABELS.get(provider(), 'AI')} call failed: {msg}"
+    except Exception as e:  # noqa
+        return None, f"{LABELS.get(provider(), 'AI')} call failed: {e}"
+
+
 def inr(x):
     return f"₹{int(round(x or 0)):,}"
 

@@ -2133,6 +2133,126 @@ def page_deliverables():
         embedded(simple_page("Reddit Tracking", "reddit", "reddit_links", "reddit", reddit_header))
 
 
+# ---------------- Ask (chat assistant)
+def build_facts():
+    """The data this user is allowed to see, as compact text for the assistant. One block per module the user has access to."""
+    parts, cap = [], 250
+    csv = lambda d: d.head(cap).to_csv(index=False)
+    if level("clients") != "None":
+        cs = db.client_summary()
+        keep = [c for c in ["name", "status", "health_auto", "account_manager", "services", "mrr", "pending", "overdue_invoices", "renewal",
+                            "open_complaints"] if c in cs.columns]
+        parts.append("## CLIENTS (mrr = monthly fee, pending = unpaid amount, renewal = next renewal date)\n" + csv(cs[keep]))
+    if level("billing") != "None":
+        inv = db.invoices_df()
+        if not inv.empty:
+            cols = ["client", "invoice_ref", "month", "kind", "amount", "received", "pending", "status", "due_date", "days_overdue", "client_reply",
+                    "promised_date"]
+            parts.append("## INVOICES that are not fully paid\n" + csv(inv[inv.pending > 0][[c for c in cols if c in inv.columns]]
+                                                                      .sort_values("days_overdue", ascending=False)))
+            tot = inv.groupby("month")[["amount", "received", "pending"]].sum().reset_index()
+            parts.append("## BILLING TOTALS PER MONTH (YYYY-MM)\n" + csv(tot))
+    if level("contracts") != "None":
+        rd = db.renewals_df(90)
+        parts.append("## RENEWALS within 90 days (or already past)\n" + (csv(rd) if not rd.empty else "none"))
+    if level("deliverables") != "None":
+        dv = db.delivery_df()
+        dv = dv[(dv.status != "Completed")]
+        cols = ["client", "service", "item", "promised_qty", "completed_qty", "pending_qty", "assignee", "deadline", "status", "delayed", "days_late"]
+        parts.append("## DELIVERABLES not completed\n" + (csv(dv[[c for c in cols if c in dv.columns]]) if not dv.empty else "none"))
+    if level("reddit") != "None":
+        r = db.q("SELECT c.name AS client, r.subreddit, r.url, r.link_status, r.date_checked, r.assignee "
+                 "FROM reddit_links r JOIN clients c ON c.id=r.client_id ORDER BY r.date_checked DESC")
+        parts.append("## REDDIT LINKS (date_checked = when the status was last verified)\n" + (csv(r) if not r.empty else "none"))
+    if level("upsell") != "None":
+        up = db.upsell_df()
+        up = up[~up.status.isin(["Won", "Lost"])]
+        cols = ["client", "service", "expected_revenue", "probability", "status", "followup_date", "owner"]
+        parts.append("## OPEN UPSELL OPPORTUNITIES\n" + (csv(up[[c for c in cols if c in up.columns]]) if not up.empty else "none"))
+    return "\n\n".join(parts) or "(this user has no access to any data)"
+
+
+QUICK_QUESTIONS = ["Which clients have unpaid invoices?", "What is overdue today?", "How many Reddit links are Live?",
+                   "Which renewals are due in 30 days?"]
+
+
+def quick_answer(qn):
+    """Ready answers that need no AI: computed straight from the tables (so they work even when no AI key is set)."""
+    if qn == QUICK_QUESTIONS[0]:
+        if level("billing") == "None":
+            return "You do not have access to Finance."
+        inv = db.invoices_df()
+        d = inv[inv.pending > 0].groupby("client", as_index=False).agg(unpaid=("pending", "sum"), invoices=("id", "count")).sort_values("unpaid", ascending=False)
+        if d.empty:
+            return "No unpaid invoices."
+        return f"**{inr(d.unpaid.sum())}** is unpaid across **{len(d)}** client(s):\n\n" + "\n".join(f"- {r.client}: {inr(r.unpaid)} ({r.invoices} invoice(s))" for r in d.itertuples())
+    if qn == QUICK_QUESTIONS[1]:
+        out = []
+        if level("billing") != "None":
+            inv = db.invoices_df()
+            od = inv[inv.status == "Overdue"].sort_values("days_overdue", ascending=False)
+            out.append(f"**Overdue invoices:** {len(od)} ({inr(od.pending.sum())})" + "".join(f"\n- {r.client} · {r.invoice_ref or 'no ref'} · {inr(r.pending)} · {r.days_overdue} days" for r in od.head(10).itertuples()))
+        if level("deliverables") != "None":
+            dv = db.delivery_df()
+            late = dv[dv.delayed]
+            out.append(f"**Late deliverables:** {len(late)}" + "".join(f"\n- {r.client} · {r.item} · {r.days_late} days late" for r in late.head(10).itertuples()))
+        return "\n\n".join(out) or "You do not have access to Finance or Deliverables."
+    if qn == QUICK_QUESTIONS[2]:
+        if level("reddit") == "None":
+            return "You do not have access to Reddit tracking."
+        r = db.q("SELECT c.name AS client, r.link_status FROM reddit_links r JOIN clients c ON c.id=r.client_id")
+        r["link_status"] = r.link_status.fillna("").replace("", "Unverified")
+        if r.empty:
+            return "No Reddit links yet."
+        live = r[r.link_status == "Live"].groupby("client").size().sort_values(ascending=False)
+        return f"**{int((r.link_status == 'Live').sum())}** of {len(r)} links are Live." + "".join(f"\n- {c}: {n}" for c, n in live.items())
+    if qn == QUICK_QUESTIONS[3]:
+        if level("contracts") == "None":
+            return "You do not have access to Contracts."
+        rd = db.renewals_df(30)
+        if rd.empty:
+            return "No renewals in the next 30 days."
+        return "\n".join(f"- {r.client} · {r.service} · {r.renewal_date} ({r.days_left} days) · {inr(r.monthly_fee)}/month" for r in rd.itertuples())
+    return ""
+
+
+def page_ask():
+    page_title("Ask")
+    st.caption("Ask a question about your clients, invoices, deliverables, renewals or Reddit links. You only get answers from data your department can see.")
+    chat = st.session_state.setdefault("chat", [])
+    top = st.container(horizontal=True)
+    quick = None
+    for i, qn in enumerate(QUICK_QUESTIONS):
+        if top.button(qn, key=f"qq_{i}"):
+            quick = qn
+    if chat and top.button("Clear chat", icon=":material/delete:", key="chat_clear"):
+        st.session_state["chat"] = []
+        st.rerun()
+    if ai.available():
+        st.caption(f"✨ Answers are written by {ai.label()}. Your question and the data above are sent to it. Always double-check important numbers.")
+    else:
+        st.info("The ready-made questions above work without AI. To type your own questions, connect an AI. " + ai.setup_hint())
+    for m in chat:
+        with st.chat_message(m["role"]):
+            st.markdown(m["content"])
+    typed = st.chat_input("Ask something, e.g. Client A ka kitna payment pending hai?", disabled=not ai.available())
+    qn = typed or quick
+    if not qn:
+        return
+    chat.append({"role": "user", "content": qn})
+    with st.chat_message("user"):
+        st.markdown(qn)
+    with st.chat_message("assistant"):
+        if qn in QUICK_QUESTIONS and not typed:
+            ans = quick_answer(qn)
+        else:
+            with st.spinner("Thinking..."):
+                ans, err = ai.ask(qn, build_facts(), chat[:-1])
+            ans = ans or f"Sorry, I could not answer: {err}"
+        st.markdown(ans)
+    chat.append({"role": "assistant", "content": ans})
+
+
 # ---------------- AI Actions
 def billing_contact(client_ids):
     ct = db.q("SELECT client_id, role, name, email FROM contacts WHERE email IS NOT NULL AND email<>''")
@@ -2562,7 +2682,7 @@ groups = {
     "Overview": [P(page_dashboard_v2, "Dashboard", "📊", "dashboard"), P(page_today, "Today", "🔔", "today")],
     "Clients & money": [P(page_clients, "Clients", "👥", "clients"), P(page_finance, "Finance", "💰", "finance")],
     "Work": [P(page_deliverables, "Deliverables", "✅", "deliverables"), P(page_feedback, "Feedback", "📣", "feedback"),
-             P(page_ai_actions, "AI Actions", "🤖", "ai-actions")],
+             P(page_ai_actions, "AI Actions", "🤖", "ai-actions"), P(page_ask, "Ask", "💬", "ask")],
     "Admin" if USER["is_admin"] else "Data": [P(page_admin_hub, admin_label, "⚙️", "admin")],
 }
 NAV.update({pg.url_path: pg for grp in groups.values() for pg in grp})
