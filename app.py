@@ -368,8 +368,13 @@ def level(module):
     return PERMS.get((module, st.session_state.dept), "None")
 
 
+# Typing data into the tool is switched OFF: data comes only from the Google Sheet sync / Excel import.
+# To turn manual entry back on, set CMP_MANUAL_ENTRY=1 (in .env or Render).
+MANUAL_ENTRY = os.environ.get("CMP_MANUAL_ENTRY", "0") == "1"
+
+
 def can_edit(module):
-    return level(module) == "Manage"
+    return MANUAL_ENTRY and level(module) == "Manage"
 
 
 def editor(table, key, client_id=None, can_edit=True, extra_where=""):
@@ -416,6 +421,8 @@ def editor(table, key, client_id=None, can_edit=True, extra_where=""):
         df, fsig = filter_ui(table, key, df)
         export_buttons(df, table, key)
     if not can_edit:
+        if not MANUAL_ENTRY:
+            st.caption("🔒 View only - data is loaded from the Google Sheet (Admin → Sync from sheet) or Excel import, not typed here.")
         st.dataframe(df.drop(columns="id"), hide_index=True, width="stretch", column_config=cfg)
         return
     ver = st.session_state.setdefault(f"ver_{key}", 0)
@@ -1839,7 +1846,7 @@ def contract_files(cid):
             b.download_button("⬇", p.read_bytes(), r.filename, key=f"dlf_{r.id}")
     if files.empty:
         st.caption("No files uploaded yet.")
-    if can_edit("contracts"):
+    if level("contracts") == "Manage":      # documents (not typed data) can still be uploaded
         up = st.file_uploader("Upload a contract, SOW or amendment (max 10 MB)", key=f"upf_{cid}_{st.session_state.get('upv', 0)}")
         kind = st.selectbox("Type", ["Contract", "SOW", "Amendment", "Other"], key=f"upk_{cid}")
         if up and st.button("Save file", key=f"upb_{cid}"):
@@ -1900,7 +1907,14 @@ def client_360(cid):
         contract_files(cid)
 
     def tab_onboarding():
-        with st.form(f"onb_{cid}"):
+        if not MANUAL_ENTRY:
+            a, b, c, d_ = st.columns(4)
+            a.metric("Kick-off date", str(cl.kickoff_date or "-"), border=True)
+            b.metric("Owner", str(cl.onboarding_owner or "-"), border=True)
+            c.metric("Access received", "Yes" if cl.access_received else "No", border=True)
+            d_.metric("Baseline report done", "Yes" if cl.baseline_report else "No", border=True)
+        else:
+          with st.form(f"onb_{cid}"):
             a, b, c, d_ = st.columns(4)
             kick = a.date_input("Kick-off date", parse_date(cl.kickoff_date), format="YYYY-MM-DD")
             own = b.text_input("Owner", cl.onboarding_owner or "")
@@ -1928,7 +1942,7 @@ def client_360(cid):
         editor("onboarding", f"c360v2_onboarding_{cid}", client_id=cid, can_edit=can_edit("onboarding"))
 
     def tab_billing():
-        st.caption("Read-only - it comes from the Finance table. Edit invoices on the Finance page.")
+        st.caption("Read-only - it comes from the Finance table. Update invoices in the Google Sheet and sync.")
         b = db.billing_summary(cid)
         kpis([("Lifetime billed", inr(b["billed"])), ("Lifetime paid", inr(b["paid"])), ("Outstanding", inr(b["outstanding"])),
               ("Avg days to pay", f"{b['avg_days_to_pay']:.0f}" if b["avg_days_to_pay"] is not None else "-"), ("Payment behaviour", b["behaviour"])])
@@ -2001,11 +2015,6 @@ def page_clients():
         st.dataframe(show, hide_index=True, width="stretch", on_select="rerun", selection_mode="single-row", key=tbl_key,
                      column_config={"mrr": MONEY("Monthly fee"), "pending": MONEY("Unpaid"), "health_auto": "Health", "line": "Line",
                                     "name": "Client", "account_manager": "Account owner", "renewal": "Next renewal"})
-        import_box("clients")
-        import_box("contacts", "contacts")
-        import_box("upsells", "upsell pitches")
-        with st.expander("✏️ Add or edit clients"):
-            editor("clients", "clients", can_edit=can_edit("clients"))
     with tabs[1]:
         import_box("onboarding", "onboarding tasks")
         embedded(simple_page("Client Onboarding", "onboarding", "onboarding", "onboarding", onboarding_header))
@@ -2357,7 +2366,7 @@ def replies_tab(inv, mails):
         st.caption("⚠️ " + ", ".join(sorted(set(multi.Client))) + " has several unpaid invoices - the reply was attached to the invoice named in the mail, "
                    "else the most overdue one. Correct it in Finance if needed.")
     if not can_edit("billing") and USER["is_admin"]:
-        return st.caption("You have view-only access to Finance, so replies cannot be saved.")
+        return st.caption("View only - replies cannot be typed into the tool. Add them in the Google Sheet (Finance tab) and sync.")
     if st.button("💾 Save selected replies to Finance", key="rp_save"):
         cur = db.q("SELECT id, client_reply FROM invoices").set_index("id").client_reply.to_dict()
         done = []

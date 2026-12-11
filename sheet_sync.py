@@ -23,11 +23,12 @@ import pandas as pd
 import db
 
 # the order matters: clients first, so later tabs can refer to them
-TABLE_ORDER = ["clients", "contracts", "contacts", "onboarding", "upsells", "communications", "complaints", "deliverables", "invoices", "vendors"]
+TABLE_ORDER = ["clients", "contracts", "contacts", "onboarding", "upsells", "communications", "complaints", "deliverables", "invoices", "vendors", "reddit_links"]
 TAB_ALIASES = {"clients": "clients", "contracts": "contracts", "services & contracts": "contracts", "contacts": "contacts",
                "onboarding": "onboarding", "upsell history": "upsells", "upsells": "upsells", "communication log": "communications",
                "communications": "communications", "feedback": "complaints", "complaints": "complaints", "deliverables": "deliverables",
-               "finance": "invoices", "invoices": "invoices", "vendors": "vendors"}
+               "finance": "invoices", "invoices": "invoices", "vendors": "vendors",
+               "reddit": "reddit_links", "reddit tracking": "reddit_links", "reddit links": "reddit_links"}
 STATE_FILE = Path(__file__).parent / "sync_state.json"
 
 
@@ -107,6 +108,8 @@ def match_key(table, r, norm):
         return ("u", client, g("service"), g("pitch_date")) if g("pitch_date") else ("u2", client, g("service"), g("expected_revenue"))
     if table == "communications":
         return ("m", client, g("contact_date"), g("summary"))
+    if table == "reddit_links":
+        return ("r", client, g("url")) if g("url") else None
     if table == "complaints":
         return ("f", client, g("raised_on"), g("note"))
     if table == "deliverables":
