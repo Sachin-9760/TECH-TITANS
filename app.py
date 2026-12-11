@@ -828,7 +828,46 @@ def reddit_header():
     kpis([("Live", int((r.link_status == "Live").sum())),
           ("Removed / deleted", int(r.link_status.isin(["Removed", "Deleted"]).sum())),
           ("Unverified", int((r.link_status == "Unverified").sum())), ("Stale (not checked in 7 days)", stale)])
+    reddit_date_report()
     st.subheader("Edit Reddit links")
+
+
+def reddit_date_report():
+    """How many links were Live / Removed / ... between two dates (by the 'date checked' column), per client, with the list + download."""
+    with st.container(border=True):
+        st.subheader("Links by date range")
+        today = date.today()
+        a, b, c = st.columns([1, 1, 2])
+        d_from = a.date_input("From", today - timedelta(days=30), key="rd_from")
+        d_to = b.date_input("To", today, key="rd_to")
+        names = list(db.q("SELECT name FROM clients ORDER BY name").name)
+        who = c.multiselect("Clients (empty = all)", names, key="rd_clients", placeholder="All clients")
+        if d_from > d_to:
+            return st.error("'From' date must be on or before the 'To' date.")
+        r = db.q("SELECT c.name AS client, r.subreddit, r.url, r.link_status, r.date_checked, r.assignee "
+                 "FROM reddit_links r JOIN clients c ON c.id = r.client_id")
+        r["link_status"] = r.link_status.fillna("").replace("", "Unverified")
+        r["_d"] = pd.to_datetime(r.date_checked, errors="coerce", format="mixed")
+        r = r[(r._d >= pd.Timestamp(d_from)) & (r._d <= pd.Timestamp(d_to))]
+        if who:
+            r = r[r.client.isin(who)]
+        kpis([("Live", int((r.link_status == "Live").sum())),
+              ("Removed / deleted", int(r.link_status.isin(["Removed", "Deleted"]).sum())),
+              ("Unverified", int((r.link_status == "Unverified").sum())), ("Total links in range", len(r))])
+        st.caption("Date used = the link's **Date checked** (the day its status was last verified), "
+                   f"{d_from.strftime('%d %b %Y')} to {d_to.strftime('%d %b %Y')}.")
+        if r.empty:
+            return st.info("No Reddit links were checked in this date range.")
+        per = (r.pivot_table(index="client", columns="link_status", values="url", aggfunc="count", fill_value=0)
+               .assign(Total=lambda x: x.sum(axis=1)).sort_values("Total", ascending=False).reset_index())
+        st.dataframe(per, hide_index=True, width="stretch", column_config={"client": "Client"})
+        only_live = st.toggle("Show only Live links", value=True, key="rd_only_live")
+        lst = (r[r.link_status == "Live"] if only_live else r).sort_values("_d", ascending=False).drop(columns="_d")
+        st.dataframe(lst, hide_index=True, width="stretch",
+                     column_config={"client": "Client", "subreddit": "Subreddit", "url": CC.LinkColumn("Link", width="large"),
+                                    "link_status": "Status", "date_checked": "Date checked", "assignee": "Assignee"})
+        st.download_button("Download this list (CSV)", lst.to_csv(index=False).encode("utf-8"),
+                           file_name=f"reddit_links_{d_from}_{d_to}.csv", mime="text/csv", key="rd_dl")
 
 
 def deliverables_header():
@@ -1925,13 +1964,24 @@ def page_clients():
         return no_access()
     cs = db.client_summary().sort_values("name").reset_index(drop=True)
     cs["line"] = cs.id.map(db.client_lines()).fillna("-")
-    sel = st.session_state.get("clients_tbl")
+    # search + status filter for the list (the table key changes with the filter so a stale row selection can't open the wrong client)
+    q_text = (st.session_state.get("clients_q") or "").strip().lower()
+    q_stat = st.session_state.get("clients_stat") or "All"
+    view = cs
+    if q_text:
+        view = view[view.name.str.lower().str.contains(q_text, regex=False)
+                    | view.account_manager.fillna("").str.lower().str.contains(q_text, regex=False)]
+    if q_stat != "All":
+        view = view[view.status.fillna("Active") == q_stat]
+    view = view.reset_index(drop=True)
+    tbl_key = f"clients_tbl_{q_text}_{q_stat}"
+    sel = st.session_state.get(tbl_key)
     try:
         rows = sel["selection"]["rows"] if sel else []
     except (KeyError, TypeError):
         rows = []
-    if rows and rows[0] < len(cs):
-        st.session_state["open_client"] = cs.name[rows[0]]
+    if rows and rows[0] < len(view):
+        st.session_state["open_client"] = view.name[rows[0]]
     names = ["— All clients —"] + list(cs.name)
     if st.session_state.get("open_client") not in names:
         st.session_state["open_client"] = names[0]
@@ -1943,9 +1993,12 @@ def page_clients():
         grp = cs.status.fillna("Active")
         kpis([("Clients", len(cs)), ("Active", int((grp == "Active").sum())), ("Paused", int((grp == "Paused").sum())),
               ("Inactive / churned", int(grp.isin(["Inactive", "Churned"]).sum())), ("At risk", int((cs.health_auto == "At risk").sum()))])
-        st.caption("👆 Click a row to open that client's Client 360 page.")
-        show = cs[["name", "line", "services", "account_manager", "status", "health_auto", "mrr", "pending", "renewal"]]
-        st.dataframe(show, hide_index=True, width="stretch", on_select="rerun", selection_mode="single-row", key="clients_tbl",
+        f1, f2 = st.columns([3, 2])
+        f1.text_input("Search clients", key="clients_q", placeholder="Type a client name or account owner…", icon=":material/search:")
+        f2.segmented_control("Status", ["All"] + CLIENT_STATUS, default="All", key="clients_stat")
+        st.caption(f"Showing {len(view)} of {len(cs)} clients. Click a row to open that client's Client 360 page.")
+        show = view[["name", "line", "services", "account_manager", "status", "health_auto", "mrr", "pending", "renewal"]]
+        st.dataframe(show, hide_index=True, width="stretch", on_select="rerun", selection_mode="single-row", key=tbl_key,
                      column_config={"mrr": MONEY("Monthly fee"), "pending": MONEY("Unpaid"), "health_auto": "Health", "line": "Line",
                                     "name": "Client", "account_manager": "Account owner", "renewal": "Next renewal"})
         import_box("clients")
@@ -2346,7 +2399,6 @@ def sheet_changed_hint():
 
 def page_sync():
     page_title("Sync from sheet")
-    auto_sync_status()
     st.caption("Fill in the data sheet (Excel file or Google Sheet), save it, then load **all its tabs at once** here. "
                "You always see a preview first - nothing changes until you press Apply.")
     env_default = os.environ.get("DATA_SHEET", "").strip().strip('"')
@@ -2466,90 +2518,6 @@ def page_admin_hub():
     embedded(fn)
 
 
-# ---------------- Auto-sync: the Google Sheet is read in the background and its rows are added / updated automatically
-AUTO_USER = {"email": "auto-sync@system", "name": "Auto-sync", "dept": "Leadership", "is_admin": True}
-MAX_AUTO_OPS = 1500        # a sheet that would change more than this at once is left for a person to review
-
-
-@st.cache_resource
-def _auto_state():
-    import threading
-    return {"last": 0.0, "lock": threading.Lock(), "info": None}
-
-
-def auto_sync_settings():
-    """(minutes, sheet link). minutes = 0 means off: needs DATA_SHEET (a Google Sheet link); CMP_AUTO_SYNC_MINUTES overrides the 5-minute default, 0 turns it off."""
-    url = os.environ.get("DATA_SHEET", "").strip().strip('"')
-    if not url.lower().startswith("http"):
-        return 0.0, url
-    try:
-        n = float(os.environ.get("CMP_AUTO_SYNC_MINUTES", "5"))
-    except ValueError:
-        n = 5.0
-    return max(n, 0.0), url
-
-
-def _auto_sync_job(url, state):
-    info = {"at": db.now(), "added": 0, "updated": 0, "skipped": 0, "tabs": [], "error": None}
-    try:
-        tables, _ = sheet_sync.read_workbook(sheet_sync.fetch_google(url))
-        # create_missing=False: a typo in a client name is skipped, never turned into a new client
-        plans, _ = sheet_sync.plan_all(tables, sync_ctx(), "update", False)
-        info["skipped"] = sum(len(p["skipped"]) for p in plans.values())
-        total = sum(len(p["inserts"]) + len(p["updates"]) for p in plans.values())
-        if total > MAX_AUTO_OPS:
-            info["error"] = f"The sheet would change {total} records at once - too many for auto-sync. Use Check the sheet below and apply it by hand."
-        else:
-            for t, p in plans.items():
-                ops = p["inserts"] + p["updates"]
-                if ops:
-                    db.submit(AUTO_USER, "import", t, ops)
-                    info["added"] += len(p["inserts"])
-                    info["updated"] += len(p["updates"])
-                    info["tabs"].append(IMPORT_LABELS[t])
-    except Exception as e:  # noqa
-        info["error"] = str(e)[:300]
-    state["info"] = info
-
-
-def auto_sync_tick():
-    """Called on every page run: starts a background sync when the last one is older than the interval. Never blocks the page."""
-    import threading
-    import time
-    mins, url = auto_sync_settings()
-    if not mins:
-        return
-    state = _auto_state()
-    if time.time() - state["last"] < mins * 60 or not state["lock"].acquire(blocking=False):
-        return
-    state["last"] = time.time()
-
-    def run():
-        try:
-            _auto_sync_job(url, state)
-        finally:
-            state["lock"].release()
-    threading.Thread(target=run, daemon=True).start()
-
-
-def auto_sync_status():
-    mins, _ = auto_sync_settings()
-    if not mins:
-        st.info("🔄 **Auto-sync is off.** Add `DATA_SHEET` (your Google Sheet link) to the environment and everything typed in the sheet is "
-                "loaded into the platform automatically.")
-        return
-    info = _auto_state()["info"]
-    if info is None:
-        return st.info(f"🔄 **Auto-sync is ON** - the Google Sheet is read every {mins:g} minute(s) while the app is in use. First run is on its way.")
-    if info["error"]:
-        return st.warning(f"🔄 Auto-sync tried at {info['at']} but: {info['error']}")
-    got = f"added {info['added']}, updated {info['updated']}" + (f" ({', '.join(info['tabs'])})" if info["tabs"] else " - nothing new")
-    st.success(f"🔄 **Auto-sync is ON** (every {mins:g} min). Last run {info['at']}: {got}."
-               + (f" {info['skipped']} sheet row(s) were skipped - press Check the sheet below to see why." if info["skipped"] else ""))
-
-
-auto_sync_tick()
-
 PERMS = db.get_perms()
 with st.sidebar:
     st.markdown("### 🧭 Client Management Platform")
@@ -2581,9 +2549,12 @@ P = lambda fn, title, icon, path: st.Page(fn, title=title, icon=icon, url_path=p
 pend = int(db.q("SELECT COUNT(*) n FROM requests WHERE status='Pending'").n[0]) if USER["is_admin"] else 0
 nrs = int(db.q("SELECT COUNT(*) n FROM reset_requests WHERE status='Pending'").n[0]) if USER["is_admin"] else 0
 admin_label = ("Admin" + (f" ({pend + nrs})" if pend + nrs else "")) if USER["is_admin"] else "Data & requests"
-pages = [P(page_dashboard_v2, "Dashboard", "📊", "dashboard"), P(page_today, "Today", "🔔", "today"),
-         P(page_clients, "Clients", "👥", "clients"), P(page_finance, "Finance", "💰", "finance"),
-         P(page_feedback, "Feedback", "📣", "feedback"), P(page_deliverables, "Deliverables", "✅", "deliverables"),
-         P(page_ai_actions, "AI Actions", "🤖", "ai-actions"), P(page_admin_hub, admin_label, "⚙️", "admin")]
-NAV.update({pg.url_path: pg for pg in pages})
-st.navigation(pages).run()
+groups = {
+    "Overview": [P(page_dashboard_v2, "Dashboard", "📊", "dashboard"), P(page_today, "Today", "🔔", "today")],
+    "Clients & money": [P(page_clients, "Clients", "👥", "clients"), P(page_finance, "Finance", "💰", "finance")],
+    "Work": [P(page_deliverables, "Deliverables", "✅", "deliverables"), P(page_feedback, "Feedback", "📣", "feedback"),
+             P(page_ai_actions, "AI Actions", "🤖", "ai-actions")],
+    "Admin" if USER["is_admin"] else "Data": [P(page_admin_hub, admin_label, "⚙️", "admin")],
+}
+NAV.update({pg.url_path: pg for grp in groups.values() for pg in grp})
+st.navigation(groups).run()
