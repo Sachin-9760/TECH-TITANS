@@ -1750,10 +1750,6 @@ def page_dashboard_v2():
             cols = st.columns(len(lines) + 1)
             for col, (name, r) in zip(cols, [(ln, by.loc[ln]) for ln in lines] + [("Total", tot)]):
                 col.metric(name, inr(r.received), f"{inr(r.pending)} outstanding", delta_color="off", border=True)
-            od = inv[inv.status == "Overdue"]
-            st.subheader("Overdue (all months)")
-            kpis([("Overdue amount", inr(od.pending.sum())), ("Overdue invoices", len(od)),
-                  ("Scrub overdue", inr(od[od.service == "Scrub"].pending.sum())), ("AEO-GEO overdue", inr(od[od.service == "AEO-GEO"].pending.sum()))])
         st.subheader("Clients")
         cl = cl.copy()
         cl["grp"] = cl.status.fillna("Active").map(lambda x: "Inactive" if x in ("Inactive", "Churned") else x)
@@ -1763,13 +1759,7 @@ def page_dashboard_v2():
                 pv[g] = 0
         pv = pv[["Active", "Paused", "Inactive"]].reindex(["Scrub", "AEO-GEO", "Both", "No contract"]).fillna(0).astype(int)
         pv.loc["Total"] = pv.sum()
-        since = pd.to_datetime(cl.client_since.fillna(cl.onboarding_date), errors="coerce", format="mixed").dt.strftime("%Y-%m")
-        new_n = int((since == sel).sum())
-        churn_n = int((cl.churned_on.fillna("").astype(str).str[:7] == sel).sum())
-        a, b = st.columns([3, 2])
-        a.dataframe(pv, width="stretch")
-        with b:
-            kpis([(f"New clients ({db.month_label(sel)})", new_n), (f"Churned ({db.month_label(sel)})", churn_n)])
+        st.dataframe(pv, width="stretch")
         st.divider()
         st.subheader("Supporting views")
         if level("billing") != "None":
@@ -1786,8 +1776,7 @@ def page_dashboard_v2():
               ("31-60 days", int(((dl > 30) & (dl <= 60)).sum())), ("61-90 days", int(((dl > 60) & (dl <= 90)).sum()))])
         if len(rn):
             st.dataframe(rn.head(15), hide_index=True, width="stretch", column_config={"monthly_fee": MONEY()})
-        left, right = st.columns(2)
-        with left:
+        with st.container():
             st.markdown("**Top 5 overdue clients**")
             if level("billing") == "None":
                 st.info("🔒 No billing access.")
@@ -1799,13 +1788,6 @@ def page_dashboard_v2():
                     st.success("No overdue invoices.")
                 else:
                     st.dataframe(top, hide_index=True, width="stretch", column_config={"overdue": MONEY()})
-        with right:
-            st.markdown("**Upsell pipeline**")
-            up = d["upsells"]
-            pend = up[~up.status.isin(["Won", "Lost"])]
-            won = up[up.status == "Won"]
-            kpis([("Targeted", len(up)), ("Converted", len(won), f"{inr(won.expected_revenue.sum())} won"),
-                  ("Pending", len(pend), f"{inr(pend.expected_revenue.sum())} weighted {inr((pend.expected_revenue * pend.probability).sum())}")])
 
 
 # ---------------- Clients + Client 360
