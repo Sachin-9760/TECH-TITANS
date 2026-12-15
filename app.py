@@ -64,6 +64,8 @@ h1 { background: linear-gradient(90deg,#4F46E5,#06B6D4); -webkit-background-clip
     background: rgba(255,255,255,.10) !important; border: 1px solid rgba(255,255,255,.25) !important; color: #fff !important; }
 [data-testid="stSidebar"] [data-testid="stExpander"] summary, [data-testid="stSidebar"] [data-baseweb="select"] * { color: #1E1B4B !important; }
 .st-key-login_box { max-width: 460px; margin: 0 auto; }
+[data-testid="stSidebarHeader"] { height: auto !important; padding-top: 0.75rem; padding-bottom: 0.5rem; }
+[data-testid="stSidebarHeader"] [data-testid="stLogo"] { height: 48px !important; width: auto !important; max-width: none !important; }
 </style>""", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ helpers
