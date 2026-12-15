@@ -859,8 +859,6 @@ def finance_compare():
 
 
 def reddit_header():
-    st.warning("A link is **not** assumed live just because it was saved. Verify the status against the real thread; "
-               "rows not checked in the last 7 days count as stale.")
     r = db.q("SELECT link_status, date_checked FROM reddit_links")
     r["link_status"] = r.link_status.fillna("").replace("", "Unverified")
     dc = pd.to_datetime(r.date_checked, errors="coerce", format="mixed") if not r.empty else pd.Series(dtype="datetime64[ns]")
@@ -943,8 +941,6 @@ def complaints_header():
     kpis([("Open", int((c.status == "Open").sum())), ("In progress", int((c.status == "In progress").sum())),
           ("Resolved", int((c.status == "Resolved").sum())), ("Total", len(c)),
           ("Avg NPS / CSAT", f"{sc.mean():.1f}" if len(sc) else "-")])
-    st.caption("One row per issue. Set **status** to Resolved when it is closed (the resolution date fills automatically). "
-               "Open complaints lower the client's health score and show on the Dashboard.")
 
 
 def onboarding_header():
@@ -1315,8 +1311,7 @@ def page_profit():
         return st.info("No clients yet.")
     rev, cost = pf.revenue.sum(), (pf.vendor_cost + pf.extra_work_cost).sum()
     kpis([("Monthly revenue", inr(rev)), ("Delivery cost", inr(cost), "Allocated vendor cost + extra-work cost"),
-          ("Monthly profit", inr(rev - cost)), ("Margin", f"{(rev - cost) / max(rev, 1):.0%}"),
-          ("Loss / low-margin clients", int((pf.flag != "").sum()), "Loss, or margin below 20%")])
+          ("Monthly profit", inr(rev - cost)), ("Margin", f"{(rev - cost) / max(rev, 1):.0%}")])
     st.caption("Profit = recurring fees − vendor cost − cost of extra work. A vendor's monthly cost is shared between clients in proportion to "
                "that vendor's deliverables for each client, so it is an estimate until per-client vendor costs are recorded. "
                "Internal salaries are not included.")
@@ -2033,7 +2028,6 @@ def page_clients():
                      column_config={"mrr": MONEY("Monthly fee"), "pending": MONEY("Unpaid"), "health_auto": "Health", "line": "Line",
                                     "name": "Client", "account_manager": "Account owner", "renewal": "Next renewal"})
     with tabs[1]:
-        import_box("onboarding", "onboarding tasks")
         embedded(simple_page("Client Onboarding", "onboarding", "onboarding", "onboarding", onboarding_header))
     with tabs[2]:
         import_box("contracts", "contracts")
@@ -2096,16 +2090,7 @@ def page_finance():
     od = inv[inv.status == "Overdue"]
     kpis([("Billed", inr(inv.amount.sum())), ("Received", inr(inv.received.sum())), ("Pending", inr(inv.pending.sum())),
           ("Overdue", f"{inr(od.pending.sum())} · {len(od)} inv.")])
-    unpaid = inv[inv.status.isin(["Overdue", "Pending", "Partially paid"])]
-    why = unpaid.not_paid_reason.fillna("(no reason recorded)").value_counts()
-    if len(why):
-        with st.expander(f"Why invoices are unpaid ({len(unpaid)} unpaid)"):
-            st.bar_chart(why, horizontal=True, x_label="Invoices")
-            st.caption("Pick a **Not-paid reason** on each unpaid invoice below so these patterns stay reliable.")
     invoice_generator()
-    import_box("invoices", "invoices")
-    st.caption("One row per client, per service, per month. **This table is the source of truth for the Dashboard.** "
-               "Status, balance and paid date are worked out automatically.")
     editor("invoices", "invoices", can_edit=can_edit("billing"))
     finance_compare()
 
@@ -2121,7 +2106,6 @@ def page_feedback():
             no_access()
         else:
             complaints_header()
-            import_box("complaints", "feedback")
             editor("complaints", "complaints", can_edit=can_edit("clients"))
     with t2:
         if level("communication") == "None":
@@ -2137,7 +2121,7 @@ def page_deliverables():
     page_title("Deliverables")
     opts = ["✅ Deliverables", "🧩 Work alignment", "🤝 Vendors", "🔗 Reddit tracking"]
     v = section(opts, "deliv_view")
-    box = {opts[0]: ("deliverables", "deliverables"), opts[2]: ("vendors", "vendors"), opts[3]: ("reddit_links", "Reddit links")}.get(v)
+    box = {opts[2]: ("vendors", "vendors")}.get(v)
     if box:
         import_box(*box)
     if v == opts[0]:
