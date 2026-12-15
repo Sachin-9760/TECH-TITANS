@@ -675,14 +675,41 @@ def dash_leadership():
     inv, dv, up = db.invoices_df(), db.delivery_df(), db.upsell_df()
     vend = db.q("SELECT * FROM vendors WHERE active=1")
     active = cs[cs.status == "Active"]
-    kpis([("Active clients", len(active)), ("Monthly recurring revenue", inr(active.mrr.sum())),
-          ("Total contract value", inr(active.contract_value.sum())), ("Outstanding payments", inr(inv.pending.sum()))])
+    months = month_options(inv)
+    opts = list(reversed(months)) + ["All"]
+    c1, c2 = st.columns([1, 4], vertical_alignment="bottom")
+    sel = c1.selectbox(
+        "Month",
+        opts,
+        index=opts.index(month_now()),
+        format_func=lambda m: "All months" if m == "All" else db.month_label(m),
+        key="lead_month",
+    )
+    now_lbl = db.month_label(month_now())
+    if sel == "All":
+        inv_m = inv
+        period_lbl = "All months"
+        out_help = "All unpaid invoices across every month"
+        c2.caption(
+            f":material/calendar_month: Showing **All months** ({db.month_label(months[0])} – {db.month_label(months[-1])}) "
+            f"for billing & collection. Client, MRR, vendor & health metrics reflect current live status (as of {now_lbl})."
+        )
+    else:
+        inv_m = inv[inv.month == sel]
+        period_lbl = db.month_label(sel)
+        out_help = f"Unpaid invoices for {period_lbl} (All months total: {inr(inv.pending.sum())})"
+        c2.caption(
+            f":material/calendar_month: Showing **{period_lbl}** billing & collection data. "
+            f"Client, MRR, vendor & health metrics reflect current live status (as of {now_lbl})."
+        )
+    kpis([("Active clients", len(active)),
+          ("Monthly recurring revenue", inr(active.mrr.sum()), f"Active monthly contracts as of {now_lbl}"),
+          (f"Outstanding payments ({period_lbl})", inr(inv_m.pending.sum()), out_help)])
     kpis([("Client retention", f"{len(active) / max(len(cs), 1):.0%}", "Active ÷ all clients ever onboarded"),
           ("Vendor expenditure / mo", inr(vend.monthly_cost.sum())),
-          ("Delivery performance", f"{dv.completed_qty.sum() / max(dv.promised_qty.sum(), 1):.0%}"),
           ("Upsell pipeline", inr(up[~up.status.isin(['Won', 'Lost'])].expected_revenue.sum()),
            f"Won so far: {inr(up[up.status == 'Won'].expected_revenue.sum())}")])
-    kpis([("Clients onboarding", int(cs.in_onboarding.sum())), ("Onboarding tasks overdue", int(cs.onboarding_overdue.sum())),
+    kpis([("Clients onboarding", int(cs.in_onboarding.sum())),
           ("Clients at risk (auto)", int((cs.health_auto == "At risk").sum()), "3 or more problem signals"),
           ("Need attention (auto)", int((cs.health_auto == "Needs attention").sum()), "1-2 problem signals")])
     k = db.contracts_df()
@@ -692,7 +719,7 @@ def dash_leadership():
         st.bar_chart(k.groupby("service").monthly_fee.sum())
     with b:
         st.subheader("Department performance")
-        coll = inv.received.sum() / max(inv.amount.sum(), 1)
+        coll = inv_m.received.sum() / max(inv_m.amount.sum(), 1)
         perf = pd.DataFrame({
             "Metric": ["Finance: Collection rate", "Operations: Delivery completion", "BGO: Clients in good health"],
             "Percent": [coll * 100, dv.completed_qty.sum() / max(dv.promised_qty.sum(), 1) * 100,
