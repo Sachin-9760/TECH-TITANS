@@ -66,6 +66,21 @@ h1 { background: linear-gradient(90deg,#4F46E5,#06B6D4); -webkit-background-clip
 # ------------------------------------------------------------------ helpers
 HEALTH = ["Good", "Needs attention", "At risk"]
 SERVICES = ["SEO", "AEO", "Website", "Content", "Reddit", "Other"]
+LEADERSHIP_SERVICES = ["AEO GEO", "Reddit", "Scrub Opinions", "Scrub Reputation", "Tech"]
+
+
+def _leadership_service(val):
+    """Map contract service names onto the 5 fixed Leadership chart buckets."""
+    s = re.sub(r"\s+", " ", str(val or "").strip()).lower()
+    if s in ("aeo", "geo", "aeo geo", "aeo-geo", "aeo/geo", "aeo + geo", "aeo & geo"):
+        return "AEO GEO"
+    return {
+        "reddit": "Reddit",
+        "scrub opinions": "Scrub Opinions",
+        "scrub opinion": "Scrub Opinions",
+        "scrub reputation": "Scrub Reputation",
+        "tech": "Tech",
+    }.get(s)
 CC = st.column_config
 MONEY = lambda label=None: CC.NumberColumn(label, format="₹ %d", min_value=0)
 
@@ -99,7 +114,7 @@ REG = {
                            has_client=True, dates=["contact_date", "followup_date"], bools=[], req=["client", "summary"]),
     "contacts": dict(cols=["role", "name", "email", "phone", "note"], has_client=True, dates=[], bools=[], req=["client", "name"]),
 }
-CLIENT_STATUS = ["Active", "Paused", "Inactive", "Churned"]
+CLIENT_STATUS = ["Active", "Paused", "Inactive", "Churned", "Gone"]
 NOT_PAID_REASONS = ["Awaiting approval", "Client disputing", "Budget issue", "Finance delay", "Service issue", "Other"]
 FEEDBACK_TYPES = ["Complaint", "Suggestion", "Praise", "NPS/CSAT"]
 SEVERITY = ["Low", "Medium", "High", "Critical"]
@@ -581,7 +596,6 @@ def dash_finance():
 
 def dash_ops():
     dv = db.delivery_df()
-    team = db.q("SELECT * FROM team")
     kpis([("Active client projects", dv.client.nunique()),
           ("Deliverables", len(dv)),
           ("Delayed", int(dv.delayed.sum()), "Past deadline and not completed"),
@@ -591,19 +605,10 @@ def dash_ops():
                      "delivery_pct", "deadline", "status", "assignee"]], hide_index=True, width="stretch",
                  column_config={"delivery_pct": CC.ProgressColumn("Delivered %", min_value=0, max_value=100, format="%d%%"),
                                 "billable_extra": CC.CheckboxColumn("Extra billable?")})
-    a, b = st.columns(2)
-    with a:
-        st.subheader("Team workload")
-        open_ = dv[(dv.status != "Completed") & (dv.assignee_type == "Internal")].groupby("assignee").size().rename("open_items")
-        wl = team.merge(open_, left_on="name", right_index=True, how="left").fillna({"open_items": 0})
-        wl["utilisation"] = (wl.open_items / wl.capacity * 100).round(0)
-        st.dataframe(wl[["name", "role", "capacity", "open_items", "utilisation"]], hide_index=True, width="stretch",
-                     column_config={"utilisation": CC.ProgressColumn("Utilisation", min_value=0, max_value=100, format="%d%%")})
-    with b:
-        st.subheader("Vendor performance")
-        v = db.q("SELECT name, services, quality_score FROM vendors WHERE active=1")
-        vd = dv[dv.assignee_type == "Vendor"].groupby("assignee").agg(items=("id", "count"), delayed=("delayed", "sum"))
-        st.dataframe(v.merge(vd, left_on="name", right_index=True, how="left").fillna(0), hide_index=True, width="stretch")
+    st.subheader("Vendor performance")
+    v = db.q("SELECT name, services, quality_score FROM vendors WHERE active=1")
+    vd = dv[dv.assignee_type == "Vendor"].groupby("assignee").agg(items=("id", "count"), delayed=("delayed", "sum"))
+    st.dataframe(v.merge(vd, left_on="name", right_index=True, how="left").fillna(0), hide_index=True, width="stretch")
 
 
 def dash_bgo():
@@ -716,7 +721,8 @@ def dash_leadership():
     a, b = st.columns(2)
     with a:
         st.subheader("Revenue by service (monthly)")
-        st.bar_chart(k.groupby("service").monthly_fee.sum())
+        svc_rev = k.assign(_svc=k.service.map(_leadership_service)).dropna(subset=["_svc"]).groupby("_svc").monthly_fee.sum()
+        st.bar_chart(svc_rev.reindex(LEADERSHIP_SERVICES, fill_value=0))
     with b:
         st.subheader("Department performance")
         coll = inv_m.received.sum() / max(inv_m.amount.sum(), 1)
@@ -1777,14 +1783,16 @@ def page_dashboard_v2():
             cols = st.columns(len(lines) + 1)
             for col, (name, r) in zip(cols, [(ln, by.loc[ln]) for ln in lines] + [("Total", tot)]):
                 col.metric(name, inr(r.received), f"{inr(r.pending)} outstanding", delta_color="off", border=True)
-        st.subheader("Clients")
+        st.subheader(f"Clients - {db.month_label(sel)}")
         cl = cl.copy()
-        cl["grp"] = cl.status.fillna("Active").map(lambda x: "Inactive" if x in ("Inactive", "Churned") else x)
+        status_grp = {"active": "Active", "paused": "Inactive", "inactive": "Inactive", "churned": "Gone", "gone": "Gone"}
+        cl["grp"] = cl.status.fillna("Active").map(lambda x: status_grp.get(str(x).strip().lower(), "Active"))
         pv = cl.pivot_table(index="line", columns="grp", values="id", aggfunc="count", fill_value=0)
-        for g in ("Active", "Paused", "Inactive"):
+        for g in ("Active", "Inactive", "Gone"):
             if g not in pv:
                 pv[g] = 0
-        pv = pv[["Active", "Paused", "Inactive"]].reindex(["Scrub", "AEO-GEO", "Both", "No contract"]).fillna(0).astype(int)
+        pv = pv[["Active", "Inactive", "Gone"]].reindex(["Scrub", "AEO-GEO", "Both", "No contract"]).fillna(0).astype(int)
+        pv.index.name = "Team"
         pv.loc["Total"] = pv.sum()
         st.dataframe(pv, width="stretch")
         st.divider()
