@@ -22,6 +22,9 @@ if getattr(db, "_loaded_mtime", None) != _mtime:
     db._loaded_mtime = _mtime
 
 st.set_page_config(page_title="Central Client Management Platform", page_icon="🧭", layout="wide")
+_logo = os.path.join(os.path.dirname(__file__), "logo.png")
+if os.path.exists(_logo):
+    st.logo(_logo, size="large")
 db.init()
 # KPI cards: show the full amount (no "₹13,69,…" cut-off) by sizing the number to fit its card
 st.markdown("""<style>
