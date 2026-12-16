@@ -34,37 +34,39 @@ st.markdown("""<style>
 [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
 [data-testid="stMetricValue"] > div { overflow: visible !important; text-overflow: clip !important; white-space: nowrap !important; }
 /* ---- look & feel ---- */
-.block-container { padding-top: 2rem; max-width: 1500px; }
+.block-container { padding-top: 1.5rem; max-width: 1480px; }
 h1, h2, h3 { letter-spacing: -0.02em; font-weight: 700; color: #1E1B4B; }
-h1 { background: linear-gradient(90deg,#4F46E5,#06B6D4); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+h1 { font-size: 1.85rem; margin-bottom: 0.25rem; }
 [data-testid="stSidebar"] { background: linear-gradient(180deg,#1E1B4B 0%,#312E81 100%); }
 [data-testid="stSidebar"] * { color: #E0E7FF; }
-[data-testid="stSidebar"] [data-testid="stSidebarNav"] a { border-radius: 10px; margin: 2px 6px; transition: all .15s; }
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] a { border-radius: 10px; margin: 2px 6px; padding: 6px 10px; transition: background .15s; }
 [data-testid="stSidebar"] [data-testid="stSidebarNav"] a:hover { background: rgba(255,255,255,.12); }
-[data-testid="stSidebar"] [data-testid="stSidebarNav"] a[aria-current="page"] { background: rgba(255,255,255,.2); font-weight: 600; }
-[data-testid="stSidebar"] input { color: #1E1B4B !important; -webkit-text-fill-color: #1E1B4B !important; }
-[data-testid="stMetric"] { background: #fff; border: 1px solid #E5E7EB; border-left: 5px solid #4F46E5; border-radius: 14px;
-    padding: 4px 4px; box-shadow: 0 2px 10px rgba(79,70,229,.08); transition: transform .15s, box-shadow .15s; }
-[data-testid="stMetric"]:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(79,70,229,.18); }
-[data-testid="stMetricLabel"] { color: #64748B; font-weight: 600; }
+[data-testid="stSidebar"] [data-testid="stSidebarNav"] a[aria-current="page"] { background: rgba(255,255,255,.2); font-weight: 600; color: #FFFFFF !important; }
+[data-testid="stSidebar"] input { color: #1E1B4B !important; -webkit-text-fill-color: #1E1B4B !important; background: #FFFFFF !important; }
+[data-testid="stMetric"] { background: #FFFFFF; border: 1px solid #E2E8F0; border-left: 4px solid #4F46E5; border-radius: 14px;
+    padding: 14px 16px; box-shadow: 0 1px 4px rgba(15,23,42,.05); transition: transform .15s, box-shadow .15s; }
+[data-testid="stMetric"]:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(79,70,229,.12); }
+[data-testid="stMetricLabel"] { color: #64748B; font-weight: 600; font-size: 0.85rem; }
 .stButton > button, .stDownloadButton > button { border-radius: 10px; font-weight: 600; transition: all .15s; }
-.stButton > button[kind="primary"] { background: linear-gradient(90deg,#4F46E5,#7C3AED); border: 0; box-shadow: 0 4px 12px rgba(79,70,229,.35); }
+.stButton > button[kind="primary"] { background: linear-gradient(90deg,#4F46E5,#6366F1); border: 0; box-shadow: 0 3px 10px rgba(79,70,229,.25); }
 .stButton > button:hover { transform: translateY(-1px); }
 [data-baseweb="tab-list"] { gap: 6px; }
 [data-baseweb="tab"] { border-radius: 10px 10px 0 0; padding: 8px 16px; font-weight: 600; }
-[data-testid="stDataFrame"] { border-radius: 12px; box-shadow: 0 2px 10px rgba(15,23,42,.06); border: 1px solid #E5E7EB; }
-[data-testid="stExpander"] { border-radius: 12px; background: #fff; border: 1px solid #E5E7EB; }
-[data-testid="stForm"] { background: #fff; border-radius: 16px; box-shadow: 0 6px 24px rgba(15,23,42,.08); }
+[data-testid="stDataFrame"] { border-radius: 12px; box-shadow: 0 1px 4px rgba(15,23,42,.04); border: 1px solid #E2E8F0; }
+[data-testid="stExpander"] { border-radius: 12px; background: #FFFFFF; border: 1px solid #E2E8F0; }
+[data-testid="stForm"] { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; padding: 1.25rem; box-shadow: 0 4px 18px rgba(15,23,42,.05); }
 [data-testid="stAlert"] { border-radius: 12px; }
 [data-testid="stTextInput"] input, [data-testid="stNumberInput"] input, [data-testid="stDateInput"] input, [data-testid="stTextArea"] textarea {
-    background: #F1F5F9; border-radius: 10px; }
-[data-baseweb="input"], [data-baseweb="base-input"], [data-baseweb="select"] > div, [data-baseweb="textarea"] { border: 1px solid #CBD5E1 !important; border-radius: 10px !important; background: #F8FAFC; }
-[data-baseweb="input"]:focus-within, [data-baseweb="select"] > div:focus-within { border-color: #4F46E5 !important; box-shadow: 0 0 0 3px rgba(79,70,229,.15); }
-.st-key-login_box [data-baseweb="input"] { background: #F8FAFC; }
+    background: #FFFFFF; border-radius: 10px; }
+[data-baseweb="input"], [data-baseweb="base-input"], [data-baseweb="select"] > div, [data-baseweb="textarea"] { border: 1px solid #CBD5E1 !important; border-radius: 10px !important; background: #FFFFFF; }
+[data-baseweb="input"]:focus-within, [data-baseweb="select"] > div:focus-within { border-color: #4F46E5 !important; box-shadow: 0 0 0 3px rgba(79,70,229,.14); }
+.st-key-login_box [data-baseweb="input"] { background: #FFFFFF; }
 [data-testid="stSidebar"] [data-testid="stExpander"], [data-testid="stSidebar"] .stButton > button {
-    background: rgba(255,255,255,.10) !important; border: 1px solid rgba(255,255,255,.25) !important; color: #fff !important; }
-[data-testid="stSidebar"] [data-testid="stExpander"] summary, [data-testid="stSidebar"] [data-baseweb="select"] * { color: #1E1B4B !important; }
-.st-key-login_box { max-width: 460px; margin: 0 auto; }
+    background: rgba(255,255,255,.10) !important; border: 1px solid rgba(255,255,255,.22) !important; color: #FFFFFF !important; }
+[data-testid="stSidebar"] [data-testid="stExpander"] summary, [data-testid="stSidebar"] [data-testid="stExpander"] summary * { color: #FFFFFF !important; }
+[data-testid="stSidebar"] [data-baseweb="select"] * { color: #1E1B4B !important; }
+[data-testid="stSidebar"] [data-testid="stForm"] { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15); padding: 0.75rem; }
+.st-key-login_box { max-width: 440px; margin: 0 auto; }
 [data-testid="stSidebarHeader"] { height: auto !important; padding-top: 0.75rem; padding-bottom: 0.5rem; }
 [data-testid="stSidebarHeader"] [data-testid="stLogo"] { height: 56px !important; width: auto !important; max-width: none !important; }
 </style>""", unsafe_allow_html=True)
@@ -1232,7 +1234,7 @@ def page_quality():
 
 def page_today():
     page_title("Today")
-    st.caption(date.today().strftime("%A, %d %B %Y") + " - what needs action right now")
+    st.caption(date.today().strftime("%A, %d %B %Y") + " — what needs action right now")
     shown = False
     if level("contracts") != "None":
         rd = db.renewals_df(60)
@@ -1241,69 +1243,76 @@ def page_today():
             col.metric(f"Renewals: {w}" if w != "Overdue" else "Renewal date passed", int((rd.window == w).sum()), border=True)
         if not rd.empty:
             shown = True
-            st.subheader("🔁 Renewals in the next 60 days")
-            st.dataframe(rd, hide_index=True, width="stretch",
-                         column_config={"monthly_fee": MONEY("Monthly fee"), "days_left": "Days left"})
+            with st.container(border=True):
+                st.subheader(":material/autorenew: Renewals in the next 60 days")
+                st.dataframe(rd, hide_index=True, width="stretch",
+                             column_config={"monthly_fee": MONEY("Monthly fee"), "days_left": "Days left"})
     if level("billing") != "None":
         inv = db.invoices_df()
         od = inv[inv.status == "Overdue"].copy()
         if not od.empty:
             shown = True
             od["days_overdue"] = (pd.Timestamp.today().normalize() - pd.to_datetime(od.due_date, errors="coerce", format="mixed")).dt.days
-            st.subheader(f"💰 Overdue invoices - {inr(od.pending.sum())} to collect")
-            st.dataframe(od.sort_values("days_overdue", ascending=False)[["client", "invoice_ref", "month", "pending", "due_date", "days_overdue"]],
-                         hide_index=True, width="stretch", column_config={"pending": MONEY()})
+            with st.container(border=True):
+                st.subheader(f":material/payments: Overdue invoices — {inr(od.pending.sum())} to collect")
+                st.dataframe(od.sort_values("days_overdue", ascending=False)[["client", "invoice_ref", "month", "pending", "due_date", "days_overdue"]],
+                             hide_index=True, width="stretch", column_config={"pending": MONEY()})
     if level("deliverables") != "None":
         alld = db.delivery_df()
         late = alld[alld.delayed].copy()
         if not late.empty:
             shown = True
-            st.subheader("⏰ Late deliverables")
-            late["delivered"] = False
-            cols = ["delivered", "client", "service", "item", "pending_qty", "assignee", "deadline", "days_late", "status"]
-            if can_edit("deliverables"):
-                ed = st.data_editor(late.set_index("id")[cols], hide_index=True, width="stretch", key="late_tick",
-                                    disabled=[c for c in cols if c != "delivered"],
-                                    column_config={"delivered": CC.CheckboxColumn("Delivered ✔"),
-                                                   "days_late": CC.NumberColumn("Days late")})
-                done = ed.index[ed.delivered].tolist()
-                if done:
-                    db.mark_delivered(done)
-                    st.rerun()
-            else:
-                st.dataframe(late[cols[1:]], hide_index=True, width="stretch",
-                             column_config={"days_late": CC.NumberColumn("Days late")})
+            with st.container(border=True):
+                st.subheader(":material/schedule: Late deliverables")
+                late["delivered"] = False
+                cols = ["delivered", "client", "service", "item", "pending_qty", "assignee", "deadline", "days_late", "status"]
+                if can_edit("deliverables"):
+                    ed = st.data_editor(late.set_index("id")[cols], hide_index=True, width="stretch", key="late_tick",
+                                        disabled=[c for c in cols if c != "delivered"],
+                                        column_config={"delivered": CC.CheckboxColumn("Delivered ✔"),
+                                                       "days_late": CC.NumberColumn("Days late")})
+                    done = ed.index[ed.delivered].tolist()
+                    if done:
+                        db.mark_delivered(done)
+                        st.rerun()
+                else:
+                    st.dataframe(late[cols[1:]], hide_index=True, width="stretch",
+                                 column_config={"days_late": CC.NumberColumn("Days late")})
         dl_late = alld[alld.delivered_late]
         if not dl_late.empty:
             shown = True
-            st.subheader("✅ Delivered late")
-            st.dataframe(dl_late.sort_values("delivered_on", ascending=False)[
-                ["client", "service", "item", "assignee", "deadline", "delivered_on", "days_late"]],
-                hide_index=True, width="stretch", column_config={"days_late": CC.NumberColumn("Days late")})
+            with st.container(border=True):
+                st.subheader(":material/check_circle: Delivered late")
+                st.dataframe(dl_late.sort_values("delivered_on", ascending=False)[
+                    ["client", "service", "item", "assignee", "deadline", "delivered_on", "days_late"]],
+                    hide_index=True, width="stretch", column_config={"days_late": CC.NumberColumn("Days late")})
     if level("upsell") != "None":
         up = db.upsell_df()
         due = up[~up.status.isin(["Won", "Lost"]) & (pd.to_datetime(up.followup_date, errors="coerce", format="mixed") <= pd.Timestamp.today().normalize())]
         if not due.empty:
             shown = True
-            st.subheader("📈 Upsell follow-ups due")
-            st.dataframe(due.sort_values("followup_date")[["client", "service", "expected_revenue", "probability", "status", "followup_date", "owner"]],
-                         hide_index=True, width="stretch",
-                         column_config={"expected_revenue": MONEY(), "probability": CC.NumberColumn(format="percent")})
+            with st.container(border=True):
+                st.subheader(":material/trending_up: Upsell follow-ups due")
+                st.dataframe(due.sort_values("followup_date")[["client", "service", "expected_revenue", "probability", "status", "followup_date", "owner"]],
+                             hide_index=True, width="stretch",
+                             column_config={"expected_revenue": MONEY(), "probability": CC.NumberColumn(format="percent")})
     if level("onboarding") != "None":
         ob = db.q("SELECT o.task, o.owner, o.due_date, c.name AS client FROM onboarding o JOIN clients c ON c.id=o.client_id "
                   "WHERE o.status<>'Done' AND o.due_date < ? ORDER BY o.due_date", (date.today().isoformat(),))
         if not ob.empty:
             shown = True
-            st.subheader("🚀 Overdue onboarding tasks")
-            st.dataframe(ob[["client", "task", "owner", "due_date"]], hide_index=True, width="stretch")
+            with st.container(border=True):
+                st.subheader(":material/rocket_launch: Overdue onboarding tasks")
+                st.dataframe(ob[["client", "task", "owner", "due_date"]], hide_index=True, width="stretch")
     if level("communication") != "None":
         cm = db.q("SELECT c.name AS client, m.contact_date, m.channel, m.next_step, m.followup_date, m.logged_by "
                   "FROM communications m JOIN clients c ON c.id=m.client_id WHERE m.followup_date < ? ORDER BY m.followup_date",
                   ((date.today() + timedelta(days=1)).isoformat(),))
         if not cm.empty:
             shown = True
-            st.subheader("💬 Client follow-ups due")
-            st.dataframe(cm, hide_index=True, width="stretch")
+            with st.container(border=True):
+                st.subheader(":material/chat: Client follow-ups due")
+                st.dataframe(cm, hide_index=True, width="stretch")
     if not shown:
         st.success("All clear - nothing overdue, late or renewing soon.")
 
@@ -1624,13 +1633,19 @@ def page_admin():
 # ------------------------------------------------------------------ login gate
 def auth_gate():
     hdr = st.empty()
-    hdr.markdown("<h1 style='text-align:center;margin-top:1.5rem'>Central Client Management Platform</h1><p style='text-align:center;color:#64748B'>One place for every client — finance, ops, onboarding & communication.</p>", unsafe_allow_html=True)
+    with hdr.container():
+        if os.path.exists(_logo):
+            _, mid, _ = st.columns([1.4, 1, 1.4])
+            mid.image(_logo, width="stretch")
+        st.markdown("<h1 style='text-align:center;margin-top:0.5rem'>Central Client Management Platform</h1>"
+                    "<p style='text-align:center;color:#64748B;margin-bottom:1.25rem'>One place for every client — finance, ops, onboarding &amp; communication.</p>",
+                    unsafe_allow_html=True)
     if db.q("SELECT COUNT(*) n FROM users").n[0] == 0:
         st.info("First-time setup: create the first **admin** account. You can add everyone else from Admin → Users.")
         with st.form("setup"):
             em, nm = st.text_input("Admin email"), st.text_input("Your name")
             pw, pw2 = st.text_input("Password (min 8 chars)", type="password"), st.text_input("Confirm password", type="password")
-            if st.form_submit_button("Create admin account", type="primary"):
+            if st.form_submit_button("Create admin account", type="primary", width="stretch"):
                 if "@" not in em or not nm.strip() or len(pw) < 8 or pw != pw2:
                     st.error("Enter a valid email and name; passwords must match and be at least 8 characters.")
                 else:
@@ -1647,7 +1662,7 @@ def auth_gate():
         with st.container(key="login_box"):
             with st.form("login"):
                 em, pw = st.text_input("Email"), st.text_input("Password", type="password")
-                if st.form_submit_button("Sign in", type="primary"):
+                if st.form_submit_button("Sign in", type="primary", width="stretch"):
                     u = db.login(em, pw)
                     if u:
                         st.session_state.user = u
@@ -1790,46 +1805,56 @@ def page_dashboard_v2():
             cols = st.columns(len(lines) + 1)
             for col, (name, r) in zip(cols, [(ln, by.loc[ln]) for ln in lines] + [("Total", tot)]):
                 col.metric(name, inr(r.received), f"{inr(r.pending)} outstanding", delta_color="off", border=True)
-        st.subheader(f"Clients - {db.month_label(sel)}")
-        cl = cl.copy()
-        status_grp = {"active": "Active", "paused": "Inactive", "inactive": "Inactive", "churned": "Gone", "gone": "Gone"}
-        cl["grp"] = cl.status.fillna("Active").map(lambda x: status_grp.get(str(x).strip().lower(), "Active"))
-        pv = cl.pivot_table(index="line", columns="grp", values="id", aggfunc="count", fill_value=0)
-        for g in ("Active", "Inactive", "Gone"):
-            if g not in pv:
-                pv[g] = 0
-        pv = pv[["Active", "Inactive", "Gone"]].reindex(["Scrub", "AEO-GEO", "Both", "No contract"]).fillna(0).astype(int)
-        pv.index.name = "Team"
-        pv.loc["Total"] = pv.sum()
-        st.dataframe(pv, width="stretch")
-        st.divider()
-        st.subheader("Supporting views")
-        if level("billing") != "None":
-            end = pd.Period(sel, "M")
-            last12 = [str(end - i) for i in range(11, -1, -1)]
-            tr = inv[inv.month.isin(last12)].pivot_table(index="month", columns="service", values="amount", aggfunc="sum", fill_value=0)
-            tr = tr.reindex(last12, fill_value=0).reindex(columns=lines, fill_value=0)
-            st.markdown("**12-month billing trend by service**")
-            st.bar_chart(tr, color=LINE_COLORS, stack=True, y_label="Billed (₹)")
-        rn = d["renewals"]
-        st.markdown("**Renewals due**")
-        dl = rn.days_left if len(rn) else pd.Series(dtype=int)
-        kpis([("Within 30 days", int((dl <= 30).sum()), "Includes contracts already past their renewal date"),
-              ("31-60 days", int(((dl > 30) & (dl <= 60)).sum())), ("61-90 days", int(((dl > 60) & (dl <= 90)).sum()))])
-        if len(rn):
-            st.dataframe(rn.head(15), hide_index=True, width="stretch", column_config={"monthly_fee": MONEY()})
-        with st.container():
-            st.markdown("**Top 5 overdue clients**")
-            if level("billing") == "None":
-                st.info("🔒 No billing access.")
-            else:
-                top = (inv[inv.status == "Overdue"].groupby("client").agg(overdue=("pending", "sum"), invoices=("id", "count"),
-                                                                           oldest_days=("days_overdue", "max"))
-                       .sort_values("overdue", ascending=False).head(5).reset_index())
-                if top.empty:
-                    st.success("No overdue invoices.")
+        st.subheader(f"Overview — {db.month_label(sel)}")
+        row1_left, row1_right = st.columns([5, 7])
+        with row1_left:
+            with st.container(border=True):
+                st.markdown(f"**Clients — {db.month_label(sel)}**")
+                cl = cl.copy()
+                status_grp = {"active": "Active", "paused": "Inactive", "inactive": "Inactive", "churned": "Gone", "gone": "Gone"}
+                cl["grp"] = cl.status.fillna("Active").map(lambda x: status_grp.get(str(x).strip().lower(), "Active"))
+                pv = cl.pivot_table(index="line", columns="grp", values="id", aggfunc="count", fill_value=0)
+                for g in ("Active", "Inactive", "Gone"):
+                    if g not in pv:
+                        pv[g] = 0
+                pv = pv[["Active", "Inactive", "Gone"]].reindex(["Scrub", "AEO-GEO", "Both", "No contract"]).fillna(0).astype(int)
+                pv.index.name = "Team"
+                pv.loc["Total"] = pv.sum()
+                st.dataframe(pv, width="stretch")
+        with row1_right:
+            with st.container(border=True):
+                st.markdown("**12-month billing trend by service**")
+                if level("billing") != "None":
+                    end = pd.Period(sel, "M")
+                    last12 = [str(end - i) for i in range(11, -1, -1)]
+                    tr = inv[inv.month.isin(last12)].pivot_table(index="month", columns="service", values="amount", aggfunc="sum", fill_value=0)
+                    tr = tr.reindex(last12, fill_value=0).reindex(columns=lines, fill_value=0)
+                    st.bar_chart(tr, color=LINE_COLORS, stack=True, y_label="Billed (₹)")
                 else:
-                    st.dataframe(top, hide_index=True, width="stretch", column_config={"overdue": MONEY()})
+                    st.info("🔒 Billing trend is hidden for your department.")
+        row2_left, row2_right = st.columns(2)
+        with row2_left:
+            with st.container(border=True):
+                rn = d["renewals"]
+                st.markdown("**Renewals due**")
+                dl = rn.days_left if len(rn) else pd.Series(dtype=int)
+                kpis([("Within 30 days", int((dl <= 30).sum()), "Includes contracts already past their renewal date"),
+                      ("31-60 days", int(((dl > 30) & (dl <= 60)).sum())), ("61-90 days", int(((dl > 60) & (dl <= 90)).sum()))])
+                if len(rn):
+                    st.dataframe(rn.head(15), hide_index=True, width="stretch", column_config={"monthly_fee": MONEY()})
+        with row2_right:
+            with st.container(border=True):
+                st.markdown("**Top 5 overdue clients**")
+                if level("billing") == "None":
+                    st.info("🔒 No billing access.")
+                else:
+                    top = (inv[inv.status == "Overdue"].groupby("client").agg(overdue=("pending", "sum"), invoices=("id", "count"),
+                                                                               oldest_days=("days_overdue", "max"))
+                           .sort_values("overdue", ascending=False).head(5).reset_index())
+                    if top.empty:
+                        st.success("No overdue invoices.")
+                    else:
+                        st.dataframe(top, hide_index=True, width="stretch", column_config={"overdue": MONEY()})
 
 
 # ---------------- Clients + Client 360
@@ -1900,6 +1925,12 @@ def client_360(cid):
     kk = db.contracts_df()
     kk = kk[kk.client_id == cid]
     light = {"Good": "🟢 Green", "Needs attention": "🟡 Amber", "At risk": "🔴 Red"}[cs.health_auto]
+    with st.container(border=True):
+        h1, h2 = st.columns([4, 1.3])
+        h1.markdown(f"### {cl['name']}  \n{cl.industry or '-'} · {lines} · Account owner: **{cl.account_manager or '-'}**")
+        if h2.button("All clients", icon=":material/arrow_back:", key=f"back_cl_{cid}", width="stretch"):
+            st.session_state["open_client"] = "— All clients —"
+            st.rerun()
 
     def tab_overview():
         kpis([("Status", cl.status or "Active"), ("Services", lines), ("Tenure", f"{int(cs.tenure_months)} months" if pd.notna(cs.tenure_months) else "-"),
@@ -2023,7 +2054,8 @@ def page_clients():
     names = ["— All clients —"] + list(cs.name)
     if st.session_state.get("open_client") not in names:
         st.session_state["open_client"] = names[0]
-    pick = st.selectbox("Open a client (Client 360)", names, key="open_client")
+    p1, _ = st.columns([2.2, 3])
+    pick = p1.selectbox("Open a client (Client 360)", names, key="open_client")
     if pick != names[0]:
         return client_360(int(cs[cs.name == pick].id.iloc[0]))
     tabs = st.tabs(["👥 Client list", "🚀 Onboarding tracker", "📄 Contracts & services (all clients)"])
@@ -2270,6 +2302,10 @@ def page_ask():
         st.caption(f"✨ Answers are written by {ai.label()}.{voice_note} Your question and the data above are sent to it. Always double-check important numbers.")
     else:
         st.info("The ready-made questions above work without AI. To type or speak your own questions, connect an AI. " + ai.setup_hint())
+    if not chat:
+        with st.container(border=True):
+            st.markdown("**Ask anything about your clients, invoices, deliverables, or renewals**")
+            st.caption("Type below, click a quick question above, or tap the microphone icon in the input bar to speak in English, Hindi, or Hinglish.")
     for m in chat:
         with st.chat_message(m["role"]):
             st.markdown(m["content"])
@@ -2713,18 +2749,19 @@ def page_admin_hub():
 
 PERMS = db.get_perms()
 with st.sidebar:
-    st.markdown("### 🧭 Client Management Platform")
-    st.write(f"**{USER['name']}**  \n{USER['dept']}{' · 🛡️ Admin' if USER['is_admin'] else ''}")
+    st.markdown("### Poornah")
+    st.caption("Client Management Platform")
+    st.write(f"**{USER['name']}**  \n{USER['dept']}{' · Admin' if USER['is_admin'] else ''}")
     if USER["is_admin"]:
         st.session_state.dept = st.selectbox("Dashboard view", db.DEPTS, index=db.DEPTS.index(USER["dept"]),
                                              help="Admins can preview any department's dashboard.")
     else:
         st.session_state.dept = USER["dept"]
-    with st.expander("🔑 Change password"):
+    with st.expander("Change password", icon=":material/key:"):
         with st.form("chpw", clear_on_submit=True):
             cur, n1, n2 = (st.text_input("Current password", type="password"), st.text_input("New password (min 8 chars)", type="password"),
                            st.text_input("Confirm new password", type="password"))
-            if st.form_submit_button("Update password"):
+            if st.form_submit_button("Update password", width="stretch"):
                 if not db.login(USER["email"], cur):
                     st.error("Current password is wrong.")
                 elif len(n1) < 8 or n1 != n2:
@@ -2732,7 +2769,7 @@ with st.sidebar:
                 else:
                     db.set_password(USER["email"], n1)
                     st.success("Password changed.")
-    if st.button("Sign out"):
+    if st.button("Sign out", icon=":material/logout:", width="stretch"):
         db.end_session(st.context.cookies.get("cmp_session"))
         del st.session_state["user"]
         st.rerun()
@@ -2743,11 +2780,15 @@ pend = int(db.q("SELECT COUNT(*) n FROM requests WHERE status='Pending'").n[0]) 
 nrs = int(db.q("SELECT COUNT(*) n FROM reset_requests WHERE status='Pending'").n[0]) if USER["is_admin"] else 0
 admin_label = ("Admin" + (f" ({pend + nrs})" if pend + nrs else "")) if USER["is_admin"] else "Data & requests"
 groups = {
-    "Overview": [P(page_dashboard_v2, "Dashboard", "📊", "dashboard"), P(page_today, "Today", "🔔", "today")],
-    "Clients & money": [P(page_clients, "Clients", "👥", "clients"), P(page_finance, "Finance", "💰", "finance")],
-    "Work": [P(page_deliverables, "Deliverables", "✅", "deliverables"), P(page_feedback, "Feedback", "📣", "feedback"),
-             P(page_ai_actions, "AI Actions", "🤖", "ai-actions"), P(page_ask, "Ask", "💬", "ask")],
-    "Admin" if USER["is_admin"] else "Data": [P(page_admin_hub, admin_label, "⚙️", "admin")],
+    "Overview": [P(page_dashboard_v2, "Dashboard", ":material/dashboard:", "dashboard"),
+                 P(page_today, "Today", ":material/notifications_active:", "today")],
+    "Clients & money": [P(page_clients, "Clients", ":material/groups:", "clients"),
+                        P(page_finance, "Finance", ":material/payments:", "finance")],
+    "Work": [P(page_deliverables, "Deliverables", ":material/task_alt:", "deliverables"),
+             P(page_feedback, "Feedback", ":material/feedback:", "feedback"),
+             P(page_ai_actions, "AI Actions", ":material/auto_awesome:", "ai-actions"),
+             P(page_ask, "Ask", ":material/mic:", "ask")],
+    "Admin" if USER["is_admin"] else "Data": [P(page_admin_hub, admin_label, ":material/settings:", "admin")],
 }
 NAV.update({pg.url_path: pg for grp in groups.values() for pg in grp})
 st.navigation(groups).run()
