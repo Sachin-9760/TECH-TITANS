@@ -9,6 +9,7 @@ import os
 import numpy as np
 import pandas as pd
 
+import base64
 import json
 from datetime import date
 import time
@@ -97,15 +98,33 @@ def _post(url, body, headers, timeout):
 GEMINI_FALLBACKS = ["gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
 
 
-def _gemini(prompt):
+def can_transcribe():
+    return bool(os.environ.get("GEMINI_API_KEY"))
+
+
+def _err_msg(e, provider_label=None):
+    lbl = provider_label or LABELS.get(provider(), "AI")
+    if isinstance(e, urllib.error.HTTPError):
+        try:      # the provider explains what is wrong in the response body - show it
+            detail = json.loads(e.read().decode()).get("error", {}).get("message", "")
+        except Exception:  # noqa
+            detail = ""
+        msg = {401: "the key was rejected", 403: "the key was rejected", 404: "model not found - check CMP_AI_MODEL",
+               429: "free limit reached - try again later"}.get(e.code, f"HTTP {e.code}")
+        return f"{lbl} call failed: {msg}" + (f" - {detail[:300]}" if detail else "")
+    return f"{lbl} call failed: {e}"
+
+
+def _gemini_parts(parts, preferred_model=None):
     """Gemini's free models are sometimes 'busy' (503) or time out. Retry once, then try the next model. Wrong key (401/403) stops at once."""
     base = os.environ.get("CMP_GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta")
-    models = [model()] + [m for m in GEMINI_FALLBACKS if m != model()]
+    primary = preferred_model or (model() if provider() == "gemini" else DEFAULT_MODELS["gemini"])
+    models = [primary] + [m for m in GEMINI_FALLBACKS if m != primary]
     last = None
     for m in models:
         for attempt in range(2):
             try:
-                r = _post(f"{base}/models/{m}:generateContent", {"contents": [{"parts": [{"text": prompt}]}]},
+                r = _post(f"{base}/models/{m}:generateContent", {"contents": [{"parts": parts}]},
                           {"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, 40)
                 return r["candidates"][0]["content"]["parts"][0]["text"].strip()
             except urllib.error.HTTPError as e:
@@ -126,6 +145,27 @@ def _gemini(prompt):
     raise last
 
 
+def _gemini(prompt):
+    return _gemini_parts([{"text": prompt}])
+
+
+def transcribe(audio_bytes, mime_type="audio/wav"):
+    """Transcribe spoken audio to plain text using Gemini. Returns (text, error)."""
+    if not can_transcribe():
+        return None, "Voice input requires GEMINI_API_KEY in .env."
+    if not audio_bytes:
+        return None, "No audio recorded."
+    b64 = base64.b64encode(audio_bytes).decode("ascii")
+    prompt = ("Listen to this audio. If there is only silence, background noise, or no clear speech, return an empty string. "
+              "Otherwise, transcribe the user's spoken question accurately as plain text in the same language spoken "
+              "(English, Hindi, or Hinglish). Return ONLY the transcript with no quotes or extra commentary.")
+    try:
+        out = _gemini_parts([{"text": prompt}, {"inline_data": {"mime_type": mime_type, "data": b64}}])
+        return (out or None), (None if out else "Could not hear any speech in the recording.")
+    except Exception as e:  # noqa
+        return None, _err_msg(e, "Voice transcription")
+
+
 def polish(draft, instruction="Improve the wording. Keep every fact, name, number and date exactly as written."):
     """Ask the selected AI to polish a draft. Returns (text, error). Only the draft text is sent."""
     if not available():
@@ -141,15 +181,8 @@ def polish(draft, instruction="Improve the wording. Keep every fact, name, numbe
             return _gemini(prompt), None
         r = _post(f"{ollama_url()}/api/generate", {"model": model(), "prompt": prompt, "stream": False}, {}, 180)
         return (r.get("response") or "").strip() or None, (None if r.get("response") else "The model returned nothing.")
-    except urllib.error.HTTPError as e:
-        try:      # the provider explains what is wrong in the response body - show it
-            detail = json.loads(e.read().decode()).get("error", {}).get("message", "")
-        except Exception:  # noqa
-            detail = ""
-        msg = {401: "the key was rejected", 403: "the key was rejected", 404: "model not found - check CMP_AI_MODEL", 429: "free limit reached - try again later"}.get(e.code, f"HTTP {e.code}")
-        return None, f"{LABELS.get(p, 'AI')} call failed: {msg}" + (f" - {detail[:300]}" if detail else "")
     except Exception as e:  # noqa
-        return None, f"{LABELS.get(p, 'AI')} call failed: {e}"
+        return None, _err_msg(e)
 
 
 def _complete(prompt, max_tokens=900):
@@ -181,12 +214,8 @@ def ask(question, facts, history=()):
     try:
         out = _complete(prompt)
         return (out or None), (None if out else "The model returned nothing.")
-    except urllib.error.HTTPError as e:
-        msg = {401: "the key was rejected", 403: "the key was rejected", 404: "model not found - check CMP_AI_MODEL",
-               429: "free limit reached - try again later"}.get(e.code, f"HTTP {e.code}")
-        return None, f"{LABELS.get(provider(), 'AI')} call failed: {msg}"
     except Exception as e:  # noqa
-        return None, f"{LABELS.get(provider(), 'AI')} call failed: {e}"
+        return None, _err_msg(e)
 
 
 def inr(x):

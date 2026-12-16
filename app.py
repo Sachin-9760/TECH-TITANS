@@ -21,10 +21,11 @@ if getattr(db, "_loaded_mtime", None) != _mtime:
     db = importlib.reload(db)
     db._loaded_mtime = _mtime
 
-st.set_page_config(page_title="Central Client Management Platform", page_icon="🧭", layout="wide")
 _logo = os.path.join(os.path.dirname(__file__), "logo.png")
+_icon = os.path.join(os.path.dirname(__file__), "logo_icon.png")
+st.set_page_config(page_title="Central Client Management Platform", page_icon=_icon if os.path.exists(_icon) else (_logo if os.path.exists(_logo) else "🧭"), layout="wide")
 if os.path.exists(_logo):
-    st.logo(_logo, size="large")
+    st.logo(_logo, size="large", icon_image=_icon if os.path.exists(_icon) else None)
 db.init()
 # KPI cards: show the full amount (no "₹13,69,…" cut-off) by sizing the number to fit its card
 st.markdown("""<style>
@@ -65,7 +66,7 @@ h1 { background: linear-gradient(90deg,#4F46E5,#06B6D4); -webkit-background-clip
 [data-testid="stSidebar"] [data-testid="stExpander"] summary, [data-testid="stSidebar"] [data-baseweb="select"] * { color: #1E1B4B !important; }
 .st-key-login_box { max-width: 460px; margin: 0 auto; }
 [data-testid="stSidebarHeader"] { height: auto !important; padding-top: 0.75rem; padding-bottom: 0.5rem; }
-[data-testid="stSidebarHeader"] [data-testid="stLogo"] { height: 48px !important; width: auto !important; max-width: none !important; }
+[data-testid="stSidebarHeader"] [data-testid="stLogo"] { height: 56px !important; width: auto !important; max-width: none !important; }
 </style>""", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ helpers
@@ -1679,8 +1680,14 @@ if "bk" not in st.session_state:
     st.session_state.bk = True
 # ------------------------------------------------------------------ v2 pages (8-item navigation)
 import ai
+import json as _ai_json
 from pathlib import Path
 from urllib.parse import quote
+
+_ai_mtime = os.path.getmtime(ai.__file__)
+if getattr(ai, "_loaded_mtime", None) != _ai_mtime:
+    ai = importlib.reload(ai)
+    ai._loaded_mtime = _ai_mtime
 
 UPLOAD_DIR = Path(__file__).parent / "uploads"
 LINE_COLORS = ["#4F46E5", "#06B6D4"]     # Scrub, AEO-GEO
@@ -2222,41 +2229,92 @@ def quick_answer(qn):
     return ""
 
 
+def _clean_speech(text):
+    """Strip markdown syntax so browser text-to-speech reads answers naturally."""
+    t = re.sub(r"```[\s\S]*?```", " ", text or "")
+    t = re.sub(r"[*_`#>]+", " ", t)
+    t = t.replace("₹", "Rs ").replace("·", ", ")
+    return re.sub(r"\s+", " ", t).strip()[:2000]
+
+
+def _speak_aloud(text):
+    spoken = _clean_speech(text)
+    if not spoken:
+        return
+    payload = _ai_json.dumps(spoken).replace("<", "\\u003c").replace(">", "\\u003e")
+    st.html(
+        f"<script>(function(){{if(!('speechSynthesis' in window))return;"
+        f"const t={payload};window.speechSynthesis.cancel();"
+        f"const u=new SpeechSynthesisUtterance(t);"
+        f"u.lang=/[\\u0900-\\u097F]/.test(t)?'hi-IN':'en-IN';"
+        f"window.speechSynthesis.speak(u);}})();</script>",
+        unsafe_allow_javascript=True,
+    )
+
+
 def page_ask():
     page_title("Ask")
-    st.caption("Ask a question about your clients, invoices, deliverables, renewals or Reddit links. You only get answers from data your department can see.")
+    st.caption("Ask a question by typing or speaking about your clients, invoices, deliverables, renewals or Reddit links. You only get answers from data your department can see.")
     chat = st.session_state.setdefault("chat", [])
     top = st.container(horizontal=True)
     quick = None
     for i, qn in enumerate(QUICK_QUESTIONS):
         if top.button(qn, key=f"qq_{i}"):
             quick = qn
+    speak_aloud = top.toggle("🔊 Speak answers", value=True, key="ask_speak")
     if chat and top.button("Clear chat", icon=":material/delete:", key="chat_clear"):
         st.session_state["chat"] = []
         st.rerun()
     if ai.available():
-        st.caption(f"✨ Answers are written by {ai.label()}. Your question and the data above are sent to it. Always double-check important numbers.")
+        voice_note = " Tap the mic to speak or type below." if ai.can_transcribe() else ""
+        st.caption(f"✨ Answers are written by {ai.label()}.{voice_note} Your question and the data above are sent to it. Always double-check important numbers.")
     else:
-        st.info("The ready-made questions above work without AI. To type your own questions, connect an AI. " + ai.setup_hint())
+        st.info("The ready-made questions above work without AI. To type or speak your own questions, connect an AI. " + ai.setup_hint())
     for m in chat:
         with st.chat_message(m["role"]):
             st.markdown(m["content"])
-    typed = st.chat_input("Ask something, e.g. Client A ka kitna payment pending hai?", disabled=not ai.available())
-    qn = typed or quick
+    submission = st.chat_input(
+        "Ask or tap the mic, e.g. Client A ka kitna payment pending hai?",
+        accept_audio=ai.can_transcribe(),
+        disabled=not ai.available(),
+    )
+    if isinstance(submission, str):
+        typed_text, audio_file = submission.strip(), None
+    elif submission is not None:
+        typed_text = (submission.text or "").strip()
+        audio_file = submission.get("audio")
+    else:
+        typed_text, audio_file = "", None
+    spoken_text = ""
+    if audio_file is not None:
+        with st.spinner("Listening..."):
+            spoken_text, terr = ai.transcribe(audio_file.getvalue(), mime_type=getattr(audio_file, "type", None) or "audio/wav")
+        if terr:
+            st.error(terr)
+            if not typed_text:
+                return
+    qn = f"{typed_text}\n{spoken_text}".strip() if (typed_text and spoken_text) else (typed_text or spoken_text or quick)
     if not qn:
         return
+    is_quick = bool(quick and not typed_text and not spoken_text)
     chat.append({"role": "user", "content": qn})
     with st.chat_message("user"):
+        if spoken_text:
+            st.caption("🎤 Voice question")
         st.markdown(qn)
     with st.chat_message("assistant"):
-        if qn in QUICK_QUESTIONS and not typed:
+        if is_quick and qn in QUICK_QUESTIONS:
             ans = quick_answer(qn)
+            ok = True
         else:
             with st.spinner("Thinking..."):
                 ans, err = ai.ask(qn, build_facts(), chat[:-1])
+            ok = bool(ans)
             ans = ans or f"Sorry, I could not answer: {err}"
         st.markdown(ans)
     chat.append({"role": "assistant", "content": ans})
+    if speak_aloud and ok:
+        _speak_aloud(ans)
 
 
 # ---------------- AI Actions
