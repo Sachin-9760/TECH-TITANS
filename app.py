@@ -96,7 +96,7 @@ MONEY = lambda label=None: CC.NumberColumn(label, format="₹ %d", min_value=0)
 
 # table registry: editable columns (id / client_id handled by the generic editor) + metadata
 REG = {
-    "clients": dict(cols=["name", "industry", "website", "account_manager", "client_since", "onboarding_date", "status", "health", "renewal_status"],
+    "clients": dict(cols=["name", "industry", "website", "account_manager", "account_manager_2", "client_since", "onboarding_date", "status", "health", "renewal_status"],
                     has_client=False, dates=["client_since", "onboarding_date"], bools=[], req=["name"]),
     "contracts": dict(cols=["service", "line", "scope", "monthly_fee", "billing_cycle", "start_date", "tenure_months", "renewal_date",
                             "auto_renew", "payment_terms"],
@@ -140,9 +140,11 @@ ONBOARD_TEMPLATE = [("Kick-off call", 2), ("Welcome email & intro to the team", 
                     ("Share reporting plan", 14)]
 INTC = lambda label=None, help=None: CC.NumberColumn(label, min_value=0, step=1, format="%d", help=help)
 CONFIG = {
-    "clients": {"health": CC.SelectboxColumn(options=HEALTH), "status": CC.SelectboxColumn(options=CLIENT_STATUS),
-                "client_since": CC.DateColumn(), "onboarding_date": CC.DateColumn(), "website": CC.LinkColumn("website"),
-                "renewal_status": CC.SelectboxColumn(options=RENEWAL_STATUS)},
+    "clients": {"name": CC.TextColumn("Name"), "industry": CC.TextColumn("Industry"), "website": CC.LinkColumn("Website"),
+                "account_manager": CC.TextColumn("Account manager 1"), "account_manager_2": CC.TextColumn("Account manager 2"),
+                "health": CC.SelectboxColumn("Health", options=HEALTH), "status": CC.SelectboxColumn("Status", options=CLIENT_STATUS),
+                "client_since": CC.DateColumn("Client since"), "onboarding_date": CC.DateColumn("Onboarding date"),
+                "renewal_status": CC.SelectboxColumn("Renewal status", options=RENEWAL_STATUS)},
     "contracts": {"service": CC.TextColumn(), "line": CC.SelectboxColumn("Line", options=["Scrub", "AEO-GEO"], help="Which business line this service counts under on the Dashboard"),
                   "scope": CC.TextColumn(width="medium"), "monthly_fee": MONEY(), "start_date": CC.DateColumn(),
                   "billing_cycle": CC.SelectboxColumn(options=BILLING_CYCLES), "renewal_date": CC.DateColumn(),
@@ -294,6 +296,9 @@ def normalize_import(table, df):
     reported and skipped, never written."""
     df = df.dropna(how="all").copy()
     df.columns = [re.sub(r"[\s\-]+", "_", str(c).strip().lower()) for c in df.columns]
+    if table == "clients":
+        df = df.rename(columns={k: v for k, v in {"account_manager_1": "account_manager", "account_manager1": "account_manager",
+                                                "account_manager2": "account_manager_2"}.items() if k in df.columns and v not in df.columns})
     meta, errs = REG[table], {}
     if table == "complaints" and "resolved" in df.columns and "status" not in df.columns:
         df["status"] = ["Resolved" if str(v).strip().lower() in TRUE else "Open" for v in df["resolved"]]
@@ -1869,18 +1874,20 @@ def client_form(cid, cl):
     """Edit one client's own fields (goes through the normal approval flow for non-admins)."""
     with st.expander("✏️ Edit client details"):
         with st.form(f"cf_{cid}"):
-            a, b, c = st.columns(3)
+            a, b, c, d_ = st.columns(4)
             ind = a.text_input("Industry", cl.industry or "")
             web = b.text_input("Website", cl.website or "")
-            am = c.text_input("Account owner", cl.account_manager or "")
+            am = c.text_input("Account manager 1", cl.account_manager or "")
+            am2 = d_.text_input("Account manager 2", (cl.get("account_manager_2") if hasattr(cl, "get") else getattr(cl, "account_manager_2", None)) or "")
             st_ = a.selectbox("Status", CLIENT_STATUS, index=CLIENT_STATUS.index(cl.status) if cl.status in CLIENT_STATUS else 0)
             hl = b.selectbox("Health (set by account owner)", HEALTH, index=HEALTH.index(cl.health) if cl.health in HEALTH else 0)
             rs = c.selectbox("Renewal status", RENEWAL_STATUS, index=RENEWAL_STATUS.index(cl.renewal_status) if cl.renewal_status in RENEWAL_STATUS else 0)
             since = a.date_input("Client since", parse_date(cl.client_since), format="YYYY-MM-DD")
             onb = b.date_input("Onboarding date", parse_date(cl.onboarding_date), format="YYYY-MM-DD")
             if st.form_submit_button("Save", type="primary"):
-                vals = {"industry": ind or None, "website": web or None, "account_manager": am or None, "status": st_, "health": hl,
-                        "renewal_status": rs, "client_since": since.isoformat() if since else None, "onboarding_date": onb.isoformat() if onb else None}
+                vals = {"industry": ind or None, "website": web or None, "account_manager": am or None, "account_manager_2": am2 or None,
+                        "status": st_, "health": hl, "renewal_status": rs,
+                        "client_since": since.isoformat() if since else None, "onboarding_date": onb.isoformat() if onb else None}
                 res = db.submit(USER, "edit", "clients", [{"op": "update", "id": int(cid), "vals": vals}])
                 st.toast("Saved" if res == "applied" else "Sent to admin for approval")
                 st.rerun()
@@ -1929,7 +1936,9 @@ def client_360(cid):
     light = {"Good": "🟢 Green", "Needs attention": "🟡 Amber", "At risk": "🔴 Red"}[cs.health_auto]
     with st.container(border=True):
         h1, h2 = st.columns([4, 1.3])
-        h1.markdown(f"### {cl['name']}  \n{cl.industry or '-'} · {lines} · Account owner: **{cl.account_manager or '-'}**")
+        am2_val = getattr(cl, "account_manager_2", None)
+        am_lbl = f"**{cl.account_manager or '-'}**" + (f" · Account manager 2: **{am2_val}**" if am2_val else "")
+        h1.markdown(f"### {cl['name']}  \n{cl.industry or '-'} · {lines} · Account manager 1: {am_lbl}")
         if h2.button("All clients", icon=":material/arrow_back:", key=f"back_cl_{cid}", width="stretch"):
             st.session_state["open_client"] = "— All clients —"
             st.rerun()
@@ -1939,13 +1948,14 @@ def client_360(cid):
               ("Monthly fee", inr(cs.mrr)), ("Health", light)])
         start = pd.to_datetime(kk.start_date, errors="coerce", format="mixed")
         end = (start + pd.to_timedelta(kk.tenure_months.fillna(0) * 30.4, unit="D")).max() if len(kk) else pd.NaT
-        info = {"Industry": cl.industry, "Website": cl.website, "Account owner": cl.account_manager,
+        info = {"Industry": cl.industry, "Website": cl.website, "Account manager 1": cl.account_manager,
+                "Account manager 2": getattr(cl, "account_manager_2", None),
                 "Onboarding date": cl.onboarding_date, "Contract start": start.min().date() if start.notna().any() else None,
                 "Contract end (approx.)": end.date() if pd.notna(end) else None, "Renewal date": cs.renewal,
                 "Renewal status": cl.renewal_status}
         left, right = st.columns(2)
         items = list(info.items())
-        for col, part in ((left, items[:4]), (right, items[4:])):
+        for col, part in ((left, items[:5]), (right, items[5:])):
             for k_, v_ in part:
                 col.markdown(f"**{k_}:** {v_ if (v_ is not None and not pd.isna(v_) and v_ != '') else '-'}")
         if cs.health_signals:
@@ -2041,7 +2051,8 @@ def page_clients():
     view = cs
     if q_text:
         view = view[view.name.str.lower().str.contains(q_text, regex=False)
-                    | view.account_manager.fillna("").str.lower().str.contains(q_text, regex=False)]
+                    | view.account_manager.fillna("").str.lower().str.contains(q_text, regex=False)
+                    | (view["account_manager_2"].fillna("").str.lower().str.contains(q_text, regex=False) if "account_manager_2" in view.columns else False)]
     if q_stat != "All":
         view = view[view.status.fillna("Active") == q_stat]
     view = view.reset_index(drop=True)
@@ -2069,10 +2080,12 @@ def page_clients():
         f1.text_input("Search clients", key="clients_q", placeholder="Type a client name or account owner…", icon=":material/search:")
         f2.segmented_control("Status", ["All"] + CLIENT_STATUS, default="All", key="clients_stat")
         st.caption(f"Showing {len(view)} of {len(cs)} clients. Click a row to open that client's Client 360 page.")
-        show = view[["name", "line", "services", "account_manager", "status", "health_auto", "mrr", "pending", "renewal"]]
+        show_cols = [c for c in ["name", "line", "services", "account_manager", "account_manager_2", "status", "health_auto", "mrr", "pending", "renewal"] if c in view.columns]
+        show = view[show_cols]
         st.dataframe(show, hide_index=True, width="stretch", on_select="rerun", selection_mode="single-row", key=tbl_key,
                      column_config={"mrr": MONEY("Monthly fee"), "pending": MONEY("Unpaid"), "health_auto": "Health", "line": "Line",
-                                    "name": "Client", "account_manager": "Account owner", "renewal": "Next renewal"})
+                                    "name": "Client", "account_manager": "Account manager 1", "account_manager_2": "Account manager 2",
+                                    "renewal": "Next renewal"})
     with tabs[1]:
         embedded(simple_page("Client Onboarding", "onboarding", "onboarding", "onboarding", onboarding_header))
     with tabs[2]:
@@ -2187,7 +2200,7 @@ def build_facts():
     csv = lambda d: d.head(cap).to_csv(index=False)
     if level("clients") != "None":
         cs = db.client_summary()
-        keep = [c for c in ["name", "status", "health_auto", "account_manager", "services", "mrr", "pending", "overdue_invoices", "renewal",
+        keep = [c for c in ["name", "status", "health_auto", "account_manager", "account_manager_2", "services", "mrr", "pending", "overdue_invoices", "renewal",
                             "open_complaints"] if c in cs.columns]
         parts.append("## CLIENTS (mrr = monthly fee, pending = unpaid amount, renewal = next renewal date)\n" + csv(cs[keep]))
     if level("billing") != "None":
@@ -2650,7 +2663,13 @@ def page_sync():
     else:
         up = st.file_uploader("Excel file (.xlsx)", type=["xlsx"], key=f"sync_up{st.session_state.get('sync_upv', 0)}")
     a, b = st.columns(2)
-    mode = a.radio("What should it do?", ["Add new rows and update changed rows", "Add new rows only"], key="sync_mode")
+    sync_modes = {
+        "Add new rows and update changed rows": "update",
+        "Mirror sheet (add, update, and remove rows missing from sheet)": "mirror",
+        "Add new rows only": "add",
+    }
+    mode = a.radio("What should it do?", list(sync_modes), key="sync_mode",
+                   help="Choose 'Mirror sheet' to make the platform match your sheet by removing records from synced tabs that were deleted from the sheet.")
     create_missing = b.checkbox("Create clients that are not in the Clients tab / platform yet", value=False, key="sync_create",
                                 help="Off = rows for an unknown client are skipped and listed, which protects you from typos creating duplicate clients.")
     if st.button("🔍 Check the sheet", type="primary", key="sync_check"):
@@ -2682,39 +2701,46 @@ def page_sync():
         return st.error(str(e))
     for w in warns:
         st.warning(w)
-    plans, notes = sheet_sync.plan_all(tables, sync_ctx(), "update" if mode.startswith("Add new rows and") else "add", create_missing,
+    plans, notes = sheet_sync.plan_all(tables, sync_ctx(), sync_modes[mode], create_missing,
                                        can_import=lambda t: level(IMPORT_MODULE[t]) == "Manage")
     for n_ in notes:
         st.warning(n_)
     if not plans:
         return st.info("Nothing to load from this file.")
     summ = pd.DataFrame([{"Tab": IMPORT_LABELS[t], "Rows in sheet": p["rows"], "New": len(p["inserts"]), "Changed": len(p["updates"]),
-                          "No change": p["unchanged"], "Skipped": len(p["skipped"])} for t, p in plans.items()])
+                          "Delete": len(p["deletes"]), "No change": p["unchanged"], "Skipped": len(p["skipped"])} for t, p in plans.items()])
     st.subheader(f"Preview - {sd['src']}")
     st.dataframe(summ, hide_index=True, width="stretch")
     for t, p in plans.items():
-        if not (p["inserts"] or p["updates"] or p["skipped"]):
+        if not (p["inserts"] or p["updates"] or p["deletes"] or p["skipped"]):
             continue
-        with st.expander(f"{IMPORT_LABELS[t]}: {len(p['inserts'])} new · {len(p['updates'])} changed · {len(p['skipped'])} skipped"):
+        with st.expander(f"{IMPORT_LABELS[t]}: {len(p['inserts'])} new · {len(p['updates'])} changed · {len(p['deletes'])} delete · {len(p['skipped'])} skipped"):
             if p["new_rows"]:
                 st.markdown("**New rows** (first 30)")
                 st.dataframe(pd.DataFrame(p["new_rows"][:30]).astype(str).replace({"None": "", "nan": ""}), hide_index=True, width="stretch")
             if p["diffs"]:
                 st.markdown("**Existing records that will change** (first 100 cells) - empty cells in the sheet never erase data")
                 st.dataframe(pd.DataFrame(p["diffs"][:100]).astype(str), hide_index=True, width="stretch")
+            if p["deleted_rows"]:
+                st.markdown("**Records missing from the sheet that will be deleted** (first 100)")
+                st.dataframe(pd.DataFrame(p["deleted_rows"][:100]).astype(str).replace({"None": "", "nan": ""}), hide_index=True, width="stretch")
             if p["skipped"]:
                 st.markdown("**Skipped - fix these rows in the sheet and check again**")
                 st.dataframe(pd.DataFrame(p["skipped"][:100], columns=["row in sheet", "why"]), hide_index=True, width="stretch")
-    n_new, n_upd = sum(len(p["inserts"]) for p in plans.values()), sum(len(p["updates"]) for p in plans.values())
-    if not (n_new or n_upd):
-        return st.info("Everything in the sheet is already in the platform - nothing to add or change.")
+    n_new = sum(len(p["inserts"]) for p in plans.values())
+    n_upd = sum(len(p["updates"]) for p in plans.values())
+    n_del = sum(len(p["deletes"]) for p in plans.values())
+    if not (n_new or n_upd or n_del):
+        return st.info("Everything in the sheet is already in the platform - nothing to add, change, or delete.")
     if not USER["is_admin"]:
         st.caption("📨 Your changes go to an admin for approval first. Nothing changes until it is approved.")
-    label = (f"✅ Apply: add {n_new}, update {n_upd}" if USER["is_admin"] else f"📨 Submit for approval: add {n_new}, update {n_upd}")
+    parts = ([f"add {n_new}"] if n_new else []) + ([f"update {n_upd}"] if n_upd else []) + ([f"delete {n_del}"] if n_del else [])
+    summary_txt = ", ".join(parts)
+    label = (f"✅ Apply: {summary_txt}" if USER["is_admin"] else f"📨 Submit for approval: {summary_txt}")
     if st.button(label, type="primary", key="sync_apply"):
         rows, applied, pending = [], 0, 0
         for t, p in plans.items():
-            ops = p["inserts"] + p["updates"]
+            ops = p["inserts"] + p["updates"] + p["deletes"]
             if not ops:
                 continue
             try:
@@ -2722,7 +2748,8 @@ def page_sync():
             except Exception as e:  # noqa
                 st.error(f"Stopped at '{IMPORT_LABELS[t]}': {e}. Tabs before it were already saved; this one and the rest were not.")
                 break
-            rows.append({"Tab": IMPORT_LABELS[t], "Added": len(p["inserts"]), "Updated": len(p["updates"]), "Result": "Saved" if res == "applied" else "Waiting for approval"})
+            rows.append({"Tab": IMPORT_LABELS[t], "Added": len(p["inserts"]), "Updated": len(p["updates"]),
+                         "Deleted": len(p["deletes"]), "Result": "Saved" if res == "applied" else "Waiting for approval"})
             applied += res == "applied"
             pending += res != "applied"
         if sd["mtime"]:

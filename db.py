@@ -193,6 +193,7 @@ DATE_COLUMNS.update({"clients": ["client_since", "onboarding_date", "kickoff_dat
 # ---- fields added by the v2 plan (Finance as the source of truth, Client 360, Feedback). All idempotent.
 MIGRATIONS = """
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS website TEXT;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS account_manager_2 TEXT;
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS onboarding_date TEXT;
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS kickoff_date TEXT;
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS access_received INTEGER DEFAULT 0;

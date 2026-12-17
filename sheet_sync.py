@@ -5,9 +5,9 @@ through EXACTLY the same validation as the normal importer.
 
 Rules (one-way, sheet -> platform):
   * a row that does not exist yet is ADDED;
-  * a row that matches an existing one (same match key) is UPDATED, but only for cells that are filled in and different -
-    an empty cell never erases data in the platform;
-  * nothing is ever deleted;
+  * a row that matches an existing one (same match key) is UPDATED (in update/mirror mode), but only for cells that are
+    filled in and different - an empty cell never erases data in the platform;
+  * in 'mirror' mode, existing records missing from a synced tab are marked for DELETE (other modes never delete);
   * a plan is computed first (preview) and nothing is written until the user applies it.
 """
 import io
@@ -128,11 +128,17 @@ def existing_rows(table, REG):
 def plan_table(table, raw, A, mode="update", create_missing=False, known_clients=None):
     """A = namespace with REG, normalize_import, clean, norm. Returns a dict describing what applying this tab would do."""
     meta = A.REG[table]
-    res = {"table": table, "rows": 0, "inserts": [], "updates": [], "unchanged": 0, "skipped": [], "diffs": [], "new_rows": []}
+    res = {"table": table, "rows": 0, "inserts": [], "updates": [], "deletes": [],
+           "unchanged": 0, "skipped": [], "diffs": [], "new_rows": [], "deleted_rows": []}
     df, errs = A.normalize_import(table, raw)
     res["rows"] = len(df)
+    protected_keys = set()
     for i, m in errs.items():
         res["skipped"].append((i + 2, m))
+        row = {c: A.clean(df.at[i, c]) for c in df.columns}
+        k = match_key(table, row, A.norm)
+        if k is not None:
+            protected_keys.add(k)
     df = df.drop(index=list(errs))
     missing = [c for c in meta["req"] if c not in df.columns]
     if missing:
@@ -146,7 +152,7 @@ def plan_table(table, raw, A, mode="update", create_missing=False, known_clients
         if k:
             index.setdefault(k, []).append(r)
     known = {n.lower() for n in (known_clients or set())} | {str(n).strip().lower() for n in db.q("SELECT name FROM clients").name}
-    seen = set()
+    seen, matched_ids = set(), set()
     use = [c for c in meta["cols"] if c in df.columns]
     for i, r in df.iterrows():
         row_no = i + 2
@@ -161,10 +167,12 @@ def plan_table(table, raw, A, mode="update", create_missing=False, known_clients
         seen.add(key)
         hits = index.get(key, [])
         if len(hits) > 1:
+            protected_keys.add(key)
             res["skipped"].append((row_no, f"matches {len(hits)} existing records - cannot tell which to update"))
             continue
         if hits:
             old = hits[0]
+            matched_ids.add(int(old["id"]))
             changes = {}
             for c in use:
                 new = row.get(c)
@@ -174,7 +182,7 @@ def plan_table(table, raw, A, mode="update", create_missing=False, known_clients
                     changes[c] = new
             if not changes:
                 res["unchanged"] += 1
-            elif mode == "update":
+            elif mode in ("update", "mirror"):
                 res["updates"].append({"op": "update", "id": int(old["id"]), "vals": changes})
                 for c, v in changes.items():
                     res["diffs"].append({"row in sheet": row_no, "record": old.get("client") or old.get("name"),
@@ -193,6 +201,20 @@ def plan_table(table, raw, A, mode="update", create_missing=False, known_clients
             op["client_name"], op["create_client"] = nm, bool(create_missing)
         res["inserts"].append(op)
         res["new_rows"].append({"row in sheet": row_no, **{k: v for k, v in {"client": row.get("client") or row.get("name"), **vals}.items()}})
+    if mode == "mirror":
+        for r in ex.to_dict("records"):
+            rid = int(r["id"])
+            if rid in matched_ids:
+                continue
+            k = match_key(table, r, A.norm)
+            if k is not None and k in protected_keys:
+                continue
+            res["deletes"].append({"op": "delete", "id": rid})
+            preview = {k_: r.get(k_) for k_ in ("id", "client", "name") if r.get(k_) is not None}
+            for col in use[:4]:
+                if col not in preview and r.get(col) is not None:
+                    preview[col] = r.get(col)
+            res["deleted_rows"].append(preview)
     return res
 
 
