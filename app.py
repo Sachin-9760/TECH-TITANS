@@ -30,8 +30,11 @@ db.init()
 # KPI cards: show the full amount (no "₹13,69,…" cut-off) by sizing the number to fit its card
 st.markdown("""<style>
 [data-testid="stMetric"] { container-type: inline-size; }
+[data-testid="stMetric"] > div:first-child { padding: 0 !important; }
 [data-testid="stMetricValue"] { font-size: clamp(1.05rem, 9.5cqi, 2.2rem); line-height: 1.2; }
-[data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+[data-testid="stMetricLabel"] { color: #64748B; font-weight: 600; font-size: 0.85rem; grid-template-columns: minmax(0, auto) auto !important; justify-content: start !important; align-items: center !important; column-gap: 4px !important; }
+[data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: normal !important; word-break: normal !important; }
+[data-testid="stMetricLabel"] > span, [data-testid="stMetricLabel"] .stTooltipIcon { margin-left: 0 !important; }
 [data-testid="stMetricValue"] > div { overflow: visible !important; text-overflow: clip !important; white-space: nowrap !important; }
 /* ---- look & feel ---- */
 .block-container { padding-top: 1.5rem; max-width: 1480px; }
@@ -46,7 +49,6 @@ h1 { font-size: 1.85rem; margin-bottom: 0.25rem; }
 [data-testid="stMetric"] { background: #FFFFFF; border: 1px solid #E2E8F0; border-left: 4px solid #4F46E5; border-radius: 14px;
     padding: 14px 16px; box-shadow: 0 1px 4px rgba(15,23,42,.05); transition: transform .15s, box-shadow .15s; }
 [data-testid="stMetric"]:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(79,70,229,.12); }
-[data-testid="stMetricLabel"] { color: #64748B; font-weight: 600; font-size: 0.85rem; }
 .stButton > button, .stDownloadButton > button { border-radius: 10px; font-weight: 600; transition: all .15s; }
 .stButton > button[kind="primary"] { background: linear-gradient(90deg,#4F46E5,#6366F1); border: 0; box-shadow: 0 3px 10px rgba(79,70,229,.25); }
 .stButton > button:hover { transform: translateY(-1px); }
@@ -526,7 +528,7 @@ def editor(table, key, client_id=None, can_edit=True, extra_where=""):
 def kpis(items):
     cols = st.columns(len(items))
     for col, (label, value, *help_) in zip(cols, items):
-        col.metric(label, value, help=help_[0] if help_ else None, border=True)
+        col.metric(label, value, help=help_[0] if help_ else None, border=True, height="stretch")
 
 
 def no_access():
@@ -1240,7 +1242,7 @@ def page_today():
         rd = db.renewals_df(60)
         k = st.columns(4)
         for col, w in zip(k, ["Overdue", "7 days", "30 days", "60 days"]):
-            col.metric(f"Renewals: {w}" if w != "Overdue" else "Renewal date passed", int((rd.window == w).sum()), border=True)
+            col.metric(f"Renewals: {w}" if w != "Overdue" else "Renewal date passed", int((rd.window == w).sum()), border=True, height="stretch")
         if not rd.empty:
             shown = True
             with st.container(border=True):
@@ -1804,7 +1806,7 @@ def page_dashboard_v2():
             st.subheader("Collected vs outstanding")
             cols = st.columns(len(lines) + 1)
             for col, (name, r) in zip(cols, [(ln, by.loc[ln]) for ln in lines] + [("Total", tot)]):
-                col.metric(name, inr(r.received), f"{inr(r.pending)} outstanding", delta_color="off", border=True)
+                col.metric(name, inr(r.received), f"{inr(r.pending)} outstanding", delta_color="off", border=True, height="stretch")
         st.subheader(f"Overview — {db.month_label(sel)}")
         row1_left, row1_right = st.columns([5, 7])
         with row1_left:
@@ -1964,10 +1966,10 @@ def client_360(cid):
     def tab_onboarding():
         if not MANUAL_ENTRY:
             a, b, c, d_ = st.columns(4)
-            a.metric("Kick-off date", str(cl.kickoff_date or "-"), border=True)
-            b.metric("Owner", str(cl.onboarding_owner or "-"), border=True)
-            c.metric("Access received", "Yes" if cl.access_received else "No", border=True)
-            d_.metric("Baseline report done", "Yes" if cl.baseline_report else "No", border=True)
+            a.metric("Kick-off date", str(cl.kickoff_date or "-"), border=True, height="stretch")
+            b.metric("Owner", str(cl.onboarding_owner or "-"), border=True, height="stretch")
+            c.metric("Access received", "Yes" if cl.access_received else "No", border=True, height="stretch")
+            d_.metric("Baseline report done", "Yes" if cl.baseline_report else "No", border=True, height="stretch")
         else:
           with st.form(f"onb_{cid}"):
             a, b, c, d_ = st.columns(4)
