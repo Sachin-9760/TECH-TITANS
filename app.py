@@ -476,7 +476,15 @@ def editor(table, key, client_id=None, can_edit=True, extra_where=""):
         df, fsig = filter_ui(table, key, df)
         export_buttons(df, table, key)
     if not can_edit:
-        st.dataframe(df.drop(columns="id"), hide_index=True, width="stretch", column_config=cfg)
+        view_df = df.drop(columns="id")
+        if not view_df.empty:
+            zero_defaults = {"gst", "tds", "waived", "followup_count", "extra_qty", "billable_extra",
+                             "extra_cost", "auto_renew", "days_to_renewal", "feedback_id", "score"}
+            keep = [c for c in view_df.columns
+                    if not view_df[c].map(_blank).all()
+                    and not (c in zero_defaults and (pd.to_numeric(view_df[c], errors="coerce").fillna(0) == 0).all())]
+            view_df = view_df[keep]
+        st.dataframe(view_df, hide_index=True, width="stretch", column_config=cfg)
         return
     ver = st.session_state.setdefault(f"ver_{key}", 0)
     shown = df.copy()
@@ -1793,7 +1801,7 @@ def log_followup(inv_id, count):
 
 # ---------------- Dashboard (reads Finance only)
 def page_dashboard_v2():
-    page_title("Dashboard")
+    page_title("Client 360°")
     d = db.dashboard_data()
     inv, cl = with_labels(d["inv"]), d["clients"]
     lines = db.LINES
@@ -1817,39 +1825,22 @@ def page_dashboard_v2():
             m = inv[inv.month == sel]
             by = m.groupby("service")[["amount", "received", "pending"]].sum().reindex(lines).fillna(0)
             tot = by.sum()
-            st.subheader(f"Billed - {db.month_label(sel)}")
-            kpis([(f"{ln} billed", inr(by.loc[ln, "amount"])) for ln in lines] + [("Total billed", inr(tot.amount))])
-            st.subheader("Collected vs outstanding")
+            kpis([(ln, inr(by.loc[ln, "amount"])) for ln in lines] + [("Total", inr(tot.amount))])
+            st.subheader("Received vs Pending")
             cols = st.columns(len(lines) + 1)
             for col, (name, r) in zip(cols, [(ln, by.loc[ln]) for ln in lines] + [("Total", tot)]):
-                col.metric(name, inr(r.received), f"{inr(r.pending)} outstanding", delta_color="off", border=True, height="stretch")
+                col.metric(name, inr(r.received), f"{inr(r.pending)} pending", delta_color="off", border=True, height="stretch")
         st.subheader(f"Overview — {db.month_label(sel)}")
-        row1_left, row1_right = st.columns([5, 7])
-        with row1_left:
-            with st.container(border=True):
-                st.markdown(f"**Clients — {db.month_label(sel)}**")
-                cl = cl.copy()
-                status_grp = {"active": "Active", "paused": "Inactive", "inactive": "Inactive", "churned": "Gone", "gone": "Gone"}
-                cl["grp"] = cl.status.fillna("Active").map(lambda x: status_grp.get(str(x).strip().lower(), "Active"))
-                pv = cl.pivot_table(index="line", columns="grp", values="id", aggfunc="count", fill_value=0)
-                for g in ("Active", "Inactive", "Gone"):
-                    if g not in pv:
-                        pv[g] = 0
-                pv = pv[["Active", "Inactive", "Gone"]].reindex(["Scrub", "AEO-GEO", "Both", "No contract"]).fillna(0).astype(int)
-                pv.index.name = "Team"
-                pv.loc["Total"] = pv.sum()
-                st.dataframe(pv, width="stretch")
-        with row1_right:
-            with st.container(border=True):
-                st.markdown("**12-month billing trend by service**")
-                if level("billing") != "None":
-                    end = pd.Period(sel, "M")
-                    last12 = [str(end - i) for i in range(11, -1, -1)]
-                    tr = inv[inv.month.isin(last12)].pivot_table(index="month", columns="service", values="amount", aggfunc="sum", fill_value=0)
-                    tr = tr.reindex(last12, fill_value=0).reindex(columns=lines, fill_value=0)
-                    st.bar_chart(tr, color=LINE_COLORS, stack=True, y_label="Billed (₹)")
-                else:
-                    st.info("🔒 Billing trend is hidden for your department.")
+        with st.container(border=True):
+            st.markdown("**12-month billing trend by service**")
+            if level("billing") != "None":
+                end = pd.Period(sel, "M")
+                last12 = [str(end - i) for i in range(11, -1, -1)]
+                tr = inv[inv.month.isin(last12)].pivot_table(index="month", columns="service", values="amount", aggfunc="sum", fill_value=0)
+                tr = tr.reindex(last12, fill_value=0).reindex(columns=lines, fill_value=0)
+                st.bar_chart(tr, color=LINE_COLORS, stack=True, y_label="Billed (₹)", height=420)
+            else:
+                st.info("🔒 Billing trend is hidden for your department.")
         row2_left, row2_right = st.columns(2)
         with row2_left:
             with st.container(border=True):
@@ -2147,13 +2138,6 @@ def page_finance():
     page_title("Finance")
     if level("billing") == "None":
         return no_access()
-    if level("clients") != "None":
-        a, b, _ = st.columns([3, 1, 4])
-        who = a.selectbox("Open a client's Client 360", ["—"] + list(db.q("SELECT name FROM clients ORDER BY name").name), key="fin_open",
-                          label_visibility="collapsed")
-        if b.button("🔗 Open Client 360", disabled=who == "—") and "clients" in NAV:
-            st.session_state["open_client"] = who
-            st.switch_page(NAV["clients"])
     inv = with_labels(db.invoices_df())
     od = inv[inv.status == "Overdue"]
     kpis([("Billed", inr(inv.amount.sum())), ("Received", inr(inv.received.sum())), ("Pending", inr(inv.pending.sum())),
@@ -2872,9 +2856,9 @@ pend = int(db.q("SELECT COUNT(*) n FROM requests WHERE status='Pending'").n[0]) 
 nrs = int(db.q("SELECT COUNT(*) n FROM reset_requests WHERE status='Pending'").n[0]) if USER["is_admin"] else 0
 admin_label = ("Admin" + (f" ({pend + nrs})" if pend + nrs else "")) if USER["is_admin"] else "Data & requests"
 groups = {
-    "Overview": [P(page_dashboard_v2, "Dashboard", ":material/dashboard:", "dashboard"),
+    "Overview": [P(page_dashboard_v2, "Client 360°", ":material/dashboard:", "dashboard"),
                  P(page_today, "Today", ":material/notifications_active:", "today")],
-    "Clients & money": [P(page_clients, "Clients", ":material/groups:", "clients"),
+    "Clients & finance": [P(page_clients, "Clients", ":material/groups:", "clients"),
                         P(page_finance, "Finance", ":material/payments:", "finance")],
     "Work": [P(page_deliverables, "Deliverables", ":material/task_alt:", "deliverables"),
              P(page_feedback, "Feedback", ":material/feedback:", "feedback"),
