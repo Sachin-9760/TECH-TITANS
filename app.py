@@ -140,55 +140,58 @@ ONBOARD_TEMPLATE = [("Kick-off call", 2), ("Welcome email & intro to the team", 
                     ("Share reporting plan", 14)]
 INTC = lambda label=None, help=None: CC.NumberColumn(label, min_value=0, step=1, format="%d", help=help)
 CONFIG = {
-    "clients": {"name": CC.TextColumn("Name"), "industry": CC.TextColumn("Industry"), "website": CC.LinkColumn("Website"),
-                "account_manager": CC.TextColumn("Account manager 1"), "account_manager_2": CC.TextColumn("Account manager 2"),
+    "clients": {"name": CC.TextColumn("Client"), "industry": CC.TextColumn("Industry"), "website": CC.LinkColumn("Website"),
+                "account_manager": CC.TextColumn("BGO 1"), "account_manager_2": CC.TextColumn("BGO 2"),
                 "health": CC.SelectboxColumn("Health", options=HEALTH), "status": CC.SelectboxColumn("Status", options=CLIENT_STATUS),
-                "client_since": CC.DateColumn("Client since"), "onboarding_date": CC.DateColumn("Onboarding date"),
-                "renewal_status": CC.SelectboxColumn("Renewal status", options=RENEWAL_STATUS)},
-    "contracts": {"service": CC.TextColumn(), "line": CC.SelectboxColumn("Line", options=["Scrub", "AEO-GEO"], help="Which business line this service counts under on the Dashboard"),
-                  "scope": CC.TextColumn(width="medium"), "monthly_fee": MONEY(), "start_date": CC.DateColumn(),
-                  "billing_cycle": CC.SelectboxColumn(options=BILLING_CYCLES), "renewal_date": CC.DateColumn(),
-                  "auto_renew": CC.CheckboxColumn("Auto-renew?"), "tenure_months": CC.NumberColumn("Term (months)", min_value=1, step=1)},
+                "client_since": CC.DateColumn("Client since"), "onboarding_date": CC.DateColumn("Onboarding"),
+                "renewal_status": CC.SelectboxColumn("Renewal Status", options=RENEWAL_STATUS)},
+    "contracts": {"service": CC.TextColumn("Service"), "line": CC.SelectboxColumn("Line", options=["Scrub", "AEO-GEO"], help="Which business line this service counts under on the Dashboard"),
+                  "scope": CC.TextColumn(width="medium"), "monthly_fee": MONEY("Retainer"), "start_date": CC.DateColumn("Onboarding"),
+                  "billing_cycle": CC.SelectboxColumn(options=BILLING_CYCLES), "renewal_date": CC.DateColumn("Renewal Date"),
+                  "auto_renew": CC.CheckboxColumn("Auto-renew?"), "tenure_months": CC.NumberColumn("Tenure Period", min_value=1, step=1)},
     "invoices": {"service": CC.SelectboxColumn("Service", options=["Scrub", "AEO-GEO"], help="Business line. Left blank = taken from the client's contract."),
-                 "amount": MONEY(), "received": MONEY(), "due_date": CC.DateColumn(), "invoice_date": CC.DateColumn(),
-                 "paid_date": CC.DateColumn(help="Filled automatically when the invoice is fully paid"),
-                 "month": CC.TextColumn(help="YYYY-MM, e.g. 2026-12 (shown as Dec 26)"),
-                 "kind": CC.SelectboxColumn(options=["Recurring", "Additional", "Upsell"]),
-                 "not_paid_reason": CC.SelectboxColumn("Not-paid reason", options=NOT_PAID_REASONS, help="Pick one so patterns can be found later"),
+                 "invoice_ref": CC.TextColumn("Invoice"),
+                 "amount": MONEY("Retainer"), "received": MONEY("Received"), "due_date": CC.DateColumn("Due Date"), "invoice_date": CC.DateColumn("Invoice Date"),
+                 "paid_date": CC.DateColumn("Paid On", help="Filled automatically when the invoice is fully paid"),
+                 "month": CC.TextColumn("Month", help="YYYY-MM, e.g. 2026-12 (shown as Dec 26)"),
+                 "kind": CC.SelectboxColumn("Billing type", options=["Recurring", "Additional", "Upsell"]),
+                 "not_paid_reason": CC.SelectboxColumn("Due Reason", options=NOT_PAID_REASONS, help="Pick one so patterns can be found later"),
                  "reason_note": CC.TextColumn("Reason note", width="medium"),
                  "client_reply": CC.TextColumn("Client's reply", width="large", help="What the client said after our mail (e.g. 'will pay Friday', 'done'). Log it from AI Actions or type it here."),
                  "promised_date": CC.DateColumn("Client promised to pay on", help="The payment date the client gave us"),
                  "reply_date": CC.DateColumn("Reply received on"),
-                 "contact_email": CC.TextColumn("Contact email", width="medium", help="Who we mail about this invoice. AI Actions fills this into the 'To' of the email automatically."),
+                 "contact_email": CC.TextColumn("Email IDs", width="medium", help="Who we mail about this invoice. AI Actions fills this into the 'To' of the email automatically."),
                  "followup_count": INTC("Follow-ups", "Number of times we chased this invoice"), "last_followup": CC.DateColumn("Last follow-up"),
                  "gst": MONEY("GST"), "tds": MONEY("TDS"), "waived": CC.CheckboxColumn("Waived?", help="Tick to write this invoice off - status becomes Waived")},
     "vendors": {"monthly_cost": MONEY(), "paid_status": CC.SelectboxColumn(options=["Paid", "Partial", "Pending"]),
                 "quality_score": CC.NumberColumn(min_value=0, max_value=5, step=0.1, help="0-5")},
-    "deliverables": {"report_month": CC.TextColumn("Report month", help="YYYY-MM, e.g. 2026-12"),
+    "deliverables": {"report_month": CC.TextColumn("Report", help="YYYY-MM, e.g. 2026-12"),
+                     "item": CC.TextColumn("Deliverables"), "promised_qty": INTC("Delivery"), "completed_qty": INTC("Closed"),
                      "key_results": CC.TextColumn("Key results", width="large", help="Headline results delivered to the client this month"),
-                     "service": CC.TextColumn(), "assignee_type": CC.SelectboxColumn(options=["Internal", "Vendor"]),
-                     "status": CC.SelectboxColumn(options=["Pending", "In progress", "Completed"]), "deadline": CC.DateColumn(),
+                     "service": CC.TextColumn("Service"), "assignee_type": CC.SelectboxColumn("Assigned To", options=["Internal", "Vendor"]),
+                     "assignee": CC.TextColumn("Assignee"),
+                     "status": CC.SelectboxColumn("Status", options=["Pending", "In progress", "Completed"]), "deadline": CC.DateColumn("Deadline"),
                      "extra_cost": MONEY(), "billable_extra": CC.CheckboxColumn("Extra billable?")},
-    "upsells": {"service": CC.TextColumn(), "expected_revenue": MONEY("Value / price"),
+    "upsells": {"service": CC.TextColumn("Service"), "expected_revenue": MONEY("Expected Revenue"),
                 "probability": CC.NumberColumn(min_value=0.0, max_value=1.0, step=0.05, format="percent"),
-                "status": CC.SelectboxColumn("Outcome", options=["Identified", "Proposed", "Negotiation", "Won", "Lost"], help="Won = converted, Lost = not converted, others = pending"),
-                "followup_date": CC.DateColumn(), "pitch_date": CC.DateColumn(), "reason": CC.TextColumn("Outcome reason", width="medium"),
+                "status": CC.SelectboxColumn("Status", options=["Identified", "Proposed", "Negotiation", "Won", "Lost"], help="Won = converted, Lost = not converted, others = pending"),
+                "followup_date": CC.DateColumn("Closing By"), "owner": CC.TextColumn("BGO"), "pitch_date": CC.DateColumn(), "reason": CC.TextColumn("Outcome reason", width="medium"),
                 "pitched_by": CC.TextColumn("Pitched by"), "days_to_renewal": CC.NumberColumn("Days to renewal at pitch", step=1, format="%d"),
                 "results_before": CC.TextColumn("Results delivered before pitch", width="medium")},
-    "complaints": {"id": CC.NumberColumn("Ref #", format="%d"), "type": CC.SelectboxColumn(options=FEEDBACK_TYPES),
-                   "raised_on": CC.DateColumn(), "resolved_on": CC.DateColumn(), "severity": CC.SelectboxColumn(options=SEVERITY),
-                   "status": CC.SelectboxColumn(options=FEEDBACK_STATUS), "note": CC.TextColumn("Details", width="large"),
+    "complaints": {"id": CC.NumberColumn("Ref #", format="%d"), "type": CC.SelectboxColumn("Type", options=FEEDBACK_TYPES),
+                   "raised_on": CC.DateColumn("Raised On"), "resolved_on": CC.DateColumn(), "severity": CC.SelectboxColumn("Criticality", options=SEVERITY),
+                   "status": CC.SelectboxColumn("Status", options=FEEDBACK_STATUS), "note": CC.TextColumn("Note", width="large"),
                    "root_cause": CC.TextColumn(width="medium"), "score": CC.NumberColumn("NPS / CSAT score", min_value=0, max_value=10, step=0.5,
                                                                                       help="Only for NPS/CSAT entries (0-10)")},
     "reddit_links": {"link_status": CC.SelectboxColumn(options=REDDIT_STATUS), "date_checked": CC.DateColumn(),
-                     "url": CC.TextColumn(width="large"), "opportunity": CC.TextColumn(width="medium")},
-    "onboarding": {"status": CC.SelectboxColumn(options=ONBOARD_STATUS), "due_date": CC.DateColumn()},
-    "communications": {"channel": CC.SelectboxColumn(options=CHANNELS), "contact_date": CC.DateColumn(),
-                       "followup_date": CC.DateColumn(), "summary": CC.TextColumn(width="large"),
-                       "next_step": CC.TextColumn(width="medium"), "followup_owner": CC.TextColumn("Follow-up owner"),
+                     "assignee": CC.TextColumn("BGO"), "url": CC.TextColumn(width="large"), "opportunity": CC.TextColumn(width="medium")},
+    "onboarding": {"owner": CC.TextColumn("BGO"), "status": CC.SelectboxColumn(options=ONBOARD_STATUS), "due_date": CC.DateColumn()},
+    "communications": {"channel": CC.SelectboxColumn("Channel", options=CHANNELS), "contact_date": CC.DateColumn("Onboarding"),
+                       "followup_date": CC.DateColumn("Follow ups"), "summary": CC.TextColumn("summary", width="large"),
+                       "next_step": CC.TextColumn("Next Step", width="medium"), "followup_owner": CC.TextColumn("Follow-up owner"),
                        "feedback_id": CC.NumberColumn("Feedback ref #", min_value=1, step=1, format="%d",
                                                       help="Ref # of the feedback item this conversation is about (optional)")},
-    "contacts": {"role": CC.SelectboxColumn(options=CONTACT_ROLES), "email": CC.TextColumn(width="medium")},
+    "contacts": {"role": CC.SelectboxColumn("Role", options=CONTACT_ROLES), "name": CC.TextColumn("Name"), "email": CC.TextColumn("Email", width="medium")},
 }
 
 
@@ -291,14 +294,33 @@ def _date(v):
     return pd.to_datetime(v, dayfirst=True, format="mixed")      # Indian style dd/mm/yyyy first
 
 
+IMPORT_ALIASES = {
+    "clients": {"client": "name", "bgo_1": "account_manager", "bgo_2": "account_manager_2", "onboarding": "onboarding_date",
+                "account_manager_1": "account_manager", "account_manager1": "account_manager", "account_manager2": "account_manager_2"},
+    "contracts": {"retainer": "monthly_fee", "onboarding": "start_date", "tenure_period": "tenure_months"},
+    "onboarding": {"bgo": "owner"},
+    "upsells": {"closing_by": "followup_date", "bgo": "owner"},
+    "reddit_links": {"bgo": "assignee"},
+    "communications": {"onboarding": "contact_date", "follow_ups": "followup_date"},
+    "complaints": {"criticality": "severity"},
+    "deliverables": {"report": "report_month", "deliverables": "item", "delivery": "promised_qty", "closed": "completed_qty",
+                     "assigned_to": "assignee_type", "assigne": "assignee"},
+    "invoices": {"invoice": "invoice_ref", "email_ids": "contact_email", "billing_type": "kind", "retainer": "amount",
+                 "recieved": "received", "paid_on": "paid_date", "due_reason": "not_paid_reason"},
+}
+
+
 def normalize_import(table, df):
     """Turn messy uploaded data into clean typed values. Returns (clean_df, {row_index: reason}) - bad rows are
     reported and skipped, never written."""
     df = df.dropna(how="all").copy()
     df.columns = [re.sub(r"[\s\-]+", "_", str(c).strip().lower()) for c in df.columns]
-    if table == "clients":
-        df = df.rename(columns={k: v for k, v in {"account_manager_1": "account_manager", "account_manager1": "account_manager",
-                                                "account_manager2": "account_manager_2"}.items() if k in df.columns and v not in df.columns})
+    aliases = dict(IMPORT_ALIASES.get(table, {}))
+    if table == "invoices" and "month" not in df.columns:
+        unnamed = [c for c in df.columns if c.startswith("unnamed:")]
+        if unnamed:
+            aliases[unnamed[0]] = "month"
+    df = df.rename(columns={k: v for k, v in aliases.items() if k in df.columns and v not in df.columns})
     meta, errs = REG[table], {}
     if table == "complaints" and "resolved" in df.columns and "status" not in df.columns:
         df["status"] = ["Resolved" if str(v).strip().lower() in TRUE else "Open" for v in df["resolved"]]
@@ -318,7 +340,7 @@ def normalize_import(table, df):
                     if c == "probability" and x > 1:
                         x /= 100
                     df.at[i, c] = int(round(x)) if c in INT_COLS else x
-                elif c == "month":
+                elif c in ("month", "report_month"):
                     df.at[i, c] = _date(v if not re.match(r"^\d{4}[-/]\d{1,2}$", str(v)) else str(v).replace("/", "-") + "-01").strftime("%Y-%m")
                 elif c in meta["dates"]:
                     df.at[i, c] = _date(v).strftime("%Y-%m-%d")
@@ -329,7 +351,10 @@ def normalize_import(table, df):
                     df.at[i, c] = 1 if (isinstance(v, bool) and v) or t in TRUE else 0
                 elif c in ENUMS or (c == "status" and table in STATUS_ENUMS) or (c == "service" and table == "invoices"):
                     opts = ["Scrub", "AEO-GEO"] if (c == "service" and table == "invoices") else (ENUMS.get(c) or STATUS_ENUMS[table])
-                    hit = next((o for o in opts if o.lower() == str(v).strip().lower()), None)
+                    raw_val = "Recurring" if (c == "kind" and str(v).strip().lower() == "retainer") else str(v).strip()
+                    hit = next((o for o in opts if o.lower() == raw_val.lower()), None)
+                    if hit is None and c == "service" and table == "invoices":
+                        hit = db.line_of(raw_val)
                     if hit is None:         # a value outside the dropdown (e.g. 'deactive') is rejected, never stored
                         raise ValueError(f"'{c}' has an invalid value: {v!r} (allowed: {', '.join(opts)})")
                     df.at[i, c] = hit
@@ -451,8 +476,6 @@ def editor(table, key, client_id=None, can_edit=True, extra_where=""):
         df, fsig = filter_ui(table, key, df)
         export_buttons(df, table, key)
     if not can_edit:
-        if not MANUAL_ENTRY:
-            st.caption("🔒 View only - data is loaded from the Google Sheet (Admin → Sync from sheet) or Excel import, not typed here.")
         st.dataframe(df.drop(columns="id"), hide_index=True, width="stretch", column_config=cfg)
         return
     ver = st.session_state.setdefault(f"ver_{key}", 0)
@@ -712,15 +735,14 @@ def dash_leadership():
         out_help = "All unpaid invoices across every month"
         c2.caption(
             f":material/calendar_month: Showing **All months** ({db.month_label(months[0])} – {db.month_label(months[-1])}) "
-            f"for billing & collection. Client, MRR, vendor & health metrics reflect current live status (as of {now_lbl})."
+            f"for billing & collection."
         )
     else:
         inv_m = inv[inv.month == sel]
         period_lbl = db.month_label(sel)
         out_help = f"Unpaid invoices for {period_lbl} (All months total: {inr(inv.pending.sum())})"
         c2.caption(
-            f":material/calendar_month: Showing **{period_lbl}** billing & collection data. "
-            f"Client, MRR, vendor & health metrics reflect current live status (as of {now_lbl})."
+            f":material/calendar_month: Showing **{period_lbl}** billing & collection data."
         )
     kpis([("Active clients", len(active)),
           ("Monthly recurring revenue", inr(active.mrr.sum()), f"Active monthly contracts as of {now_lbl}"),
@@ -796,12 +818,6 @@ DASH = {"Finance": dash_finance, "Operations": dash_ops, "BGO": dash_bgo,
 
 def page_dashboard_depts():
     page_title("Dashboard")
-    if level("contracts") != "None":
-        rd = db.renewals_df(30)
-        if not rd.empty:
-            st.warning(f"🔁 {len(rd)} contract renewal(s) due within 30 days"
-                       f"{' (' + str(int((rd.days_left < 0).sum())) + ' already past the renewal date)' if (rd.days_left < 0).any() else ''}"
-                       f" · {inr(rd.monthly_fee.sum())}/month at stake. See the Today page.")
     dept = st.session_state.dept
     if dept == "Leadership":
         tabs = st.tabs(["Leadership"] + [d for d in db.DEPTS if d != "Leadership"])
@@ -963,10 +979,9 @@ def onboarding_header():
     ob = db.q("SELECT o.*, c.name AS client FROM onboarding o JOIN clients c ON c.id=o.client_id")
     open_ = ob[ob.status != "Done"].copy()
     open_["overdue"] = open_.due_date.fillna("9999") < iso_today
-    cs = db.client_summary()
-    kpis([("Clients onboarding", int(cs.in_onboarding.sum()), "Clients that still have open onboarding tasks"),
-          ("Open tasks", len(open_)), ("Overdue tasks", int(open_.overdue.sum())),
-          ("Completed", f"{(ob.status == 'Done').mean():.0%}" if len(ob) else "-")])
+    kpis([("Done", int((ob.status == "Done").sum())),
+          ("Pending", int((ob.status == "Pending").sum())),
+          ("In progress", int((ob.status == "In progress").sum()))])
     if can_edit("onboarding"):
         with st.expander("➕ Start onboarding for a client (adds a standard checklist)"):
             names = db.q("SELECT id, name, account_manager FROM clients ORDER BY name")
@@ -991,13 +1006,13 @@ def onboarding_header():
         if can_edit("onboarding") and USER["is_admin"]:
             open_["done"] = False
             ed = st.data_editor(open_.set_index("id")[["done"] + cols], hide_index=True, width="stretch", key="ob_tick",
-                                disabled=cols, column_config={"done": CC.CheckboxColumn("Done ✔")})
+                                disabled=cols, column_config={"done": CC.CheckboxColumn("Done ✔"), "owner": "BGO"})
             ticked = ed.index[ed.done].tolist()
             if ticked:
                 db.mark_onboarding_done(ticked)
                 st.rerun()
         else:
-            st.dataframe(open_[cols], hide_index=True, width="stretch")
+            st.dataframe(open_[cols], hide_index=True, width="stretch", column_config={"owner": "BGO"})
     st.subheader("Edit onboarding tasks")
 
 
@@ -1245,9 +1260,6 @@ def page_today():
     shown = False
     if level("contracts") != "None":
         rd = db.renewals_df(60)
-        k = st.columns(4)
-        for col, w in zip(k, ["Overdue", "7 days", "30 days", "60 days"]):
-            col.metric(f"Renewals: {w}" if w != "Overdue" else "Renewal date passed", int((rd.window == w).sum()), border=True, height="stretch")
         if not rd.empty:
             shown = True
             with st.container(border=True):
@@ -1796,7 +1808,6 @@ def page_dashboard_v2():
     if True:
         if USER["is_admin"]:
             sheet_changed_hint()
-        st.caption("Every number below is calculated live from the Finance table and the client records - nothing is typed in by hand.")
         months = month_options(inv)
         c1, c2 = st.columns([1, 4])
         sel = c1.selectbox("Month", months, index=months.index(month_now()), format_func=db.month_label, key="dash_month")
@@ -1855,8 +1866,7 @@ def page_dashboard_v2():
                 if level("billing") == "None":
                     st.info("🔒 No billing access.")
                 else:
-                    top = (inv[inv.status == "Overdue"].groupby("client").agg(overdue=("pending", "sum"), invoices=("id", "count"),
-                                                                               oldest_days=("days_overdue", "max"))
+                    top = (inv[inv.status == "Overdue"].groupby("client").agg(overdue=("pending", "sum"), invoices=("id", "count"))
                            .sort_values("overdue", ascending=False).head(5).reset_index())
                     if top.empty:
                         st.success("No overdue invoices.")
@@ -2080,16 +2090,15 @@ def page_clients():
         f1.text_input("Search clients", key="clients_q", placeholder="Type a client name or account owner…", icon=":material/search:")
         f2.segmented_control("Status", ["All"] + CLIENT_STATUS, default="All", key="clients_stat")
         st.caption(f"Showing {len(view)} of {len(cs)} clients. Click a row to open that client's Client 360 page.")
-        show_cols = [c for c in ["name", "line", "services", "account_manager", "account_manager_2", "status", "health_auto", "mrr", "pending", "renewal"] if c in view.columns]
+        show_cols = [c for c in ["name", "line", "account_manager", "account_manager_2", "onboarding_date", "status", "health", "renewal_status"] if c in view.columns]
         show = view[show_cols]
         st.dataframe(show, hide_index=True, width="stretch", on_select="rerun", selection_mode="single-row", key=tbl_key,
-                     column_config={"mrr": MONEY("Monthly fee"), "pending": MONEY("Unpaid"), "health_auto": "Health", "line": "Line",
-                                    "name": "Client", "account_manager": "Account manager 1", "account_manager_2": "Account manager 2",
-                                    "renewal": "Next renewal"})
+                     column_config={"name": "Client", "line": "Service", "account_manager": "BGO 1", "account_manager_2": "BGO 2",
+                                    "onboarding_date": CC.DateColumn("Onboarding"), "status": "Status", "health": "Health",
+                                    "renewal_status": "Renewal Status"})
     with tabs[1]:
         embedded(simple_page("Client Onboarding", "onboarding", "onboarding", "onboarding", onboarding_header))
     with tabs[2]:
-        import_box("contracts", "contracts")
         embedded(simple_page("Services & Contracts", "contracts", "contracts", "contracts"))
 
 
@@ -2631,6 +2640,52 @@ def sync_ctx():
     return SimpleNamespace(REG=REG, normalize_import=normalize_import, clean=clean, norm=_norm, NUM_COLS=NUM_COLS, INT_COLS=INT_COLS)
 
 
+DEFAULT_GOOGLE_SHEET = "https://docs.google.com/spreadsheets/d/1FlXHmi3CHGauHW8MQKhyKmLjOhKiPB-k/edit"
+
+
+def connected_sheet_url():
+    env_url = os.environ.get("DATA_SHEET", "").strip().strip('"')
+    if env_url.lower().startswith("http"):
+        return env_url
+    saved = (sheet_sync.load_state().get("sheet_url") or "").strip()
+    return saved if saved.lower().startswith("http") else DEFAULT_GOOGLE_SHEET
+
+
+def auto_sync_google_sheet(force=False):
+    """Keep the database mirrored with the connected Google Sheet (checks at most every 5s unless forced)."""
+    import hashlib
+    import time
+    url = connected_sheet_url()
+    if not url:
+        return None
+    now_ts = time.time()
+    if not force and now_ts - st.session_state.get("_sheet_poll_ts", 0) < 5:
+        return None
+    st.session_state["_sheet_poll_ts"] = now_ts
+    try:
+        data = sheet_sync.fetch_google(url, timeout=15)
+        h = hashlib.sha256(data).hexdigest()
+        state = sheet_sync.load_state()
+        if not force and state.get("sheet_hash") == h:
+            return None
+        tables, _ = sheet_sync.read_workbook(data)
+        plans, _ = sheet_sync.plan_all(tables, sync_ctx(), "mirror", True, can_import=lambda t: True)
+        changed = 0
+        for t, p in plans.items():
+            ops = p["inserts"] + p["updates"] + p["deletes"]
+            if ops:
+                db.apply_ops(ops, t)
+                changed += len(ops)
+        sheet_sync.save_state(sheet_url=url, sheet_hash=h, last_sync=db.now(), last_sync_by="auto-sync")
+        if changed:
+            st.toast(f"Google Sheet synced ({changed} change(s) applied)")
+        return changed
+    except Exception as e:
+        if force:
+            st.sidebar.warning(f"Sheet sync failed: {e}")
+        return None
+
+
 def sheet_changed_hint():
     """Admin hint on the Dashboard when the configured sheet FILE is newer than the last sync."""
     path = os.environ.get("DATA_SHEET", "").strip().strip('"')
@@ -2656,7 +2711,7 @@ def page_sync():
             st.caption(f"Last saved: {pd.Timestamp(os.path.getmtime(path.strip().strip(chr(34))), unit='s').tz_localize('UTC').tz_convert('Asia/Kolkata'):%d %b %Y, %H:%M}. "
                        "Close the file in Excel (or save it) before pressing Check. You can put this path in the `.env` file as `DATA_SHEET`.")
     elif kind == kinds[1]:
-        url = st.text_input("Google Sheet link", value=env_default if env_default.lower().startswith("http") else "", key="sync_url",
+        url = st.text_input("Google Sheet link", value=connected_sheet_url(), key="sync_url",
                             placeholder="https://docs.google.com/spreadsheets/d/.../edit")
         st.caption("In Google Sheets: **Share → General access → Anyone with the link → Viewer**. Anyone who has this link can read the sheet, "
                    "so use the file option if the data is sensitive.")
@@ -2777,6 +2832,9 @@ def page_admin_hub():
 
 
 PERMS = db.get_perms()
+if "_synced_on_load" not in st.session_state:
+    st.session_state["_synced_on_load"] = True
+    auto_sync_google_sheet()
 with st.sidebar:
     st.markdown("### Poornah")
     st.caption("Client Management Platform")
@@ -2798,6 +2856,11 @@ with st.sidebar:
                 else:
                     db.set_password(USER["email"], n1)
                     st.success("Password changed.")
+    if st.button("Sync Google Sheet", icon=":material/sync:", width="stretch"):
+        n_chg = auto_sync_google_sheet(force=True)
+        if n_chg == 0:
+            st.toast("Sheet already up to date.")
+        st.rerun()
     if st.button("Sign out", icon=":material/logout:", width="stretch"):
         db.end_session(st.context.cookies.get("cmp_session"))
         del st.session_state["user"]
