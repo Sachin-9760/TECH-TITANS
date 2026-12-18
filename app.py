@@ -71,6 +71,7 @@ h1 { font-size: 1.85rem; margin-bottom: 0.25rem; }
 .st-key-login_box { max-width: 440px; margin: 0 auto; }
 [data-testid="stSidebarHeader"] { height: auto !important; padding-top: 0.75rem; padding-bottom: 0.5rem; }
 [data-testid="stSidebarHeader"] [data-testid="stLogo"] { height: 56px !important; width: auto !important; max-width: none !important; }
+[data-testid="stAppDeployButton"], [data-testid="stMainMenu"] { display: none !important; }
 </style>""", unsafe_allow_html=True)
 
 # ------------------------------------------------------------------ helpers
@@ -2397,9 +2398,6 @@ def mail_buttons(to, subject, body, key="mail"):
 
 def page_ai_actions():
     page_title("AI Actions")
-    st.info("🧾 **Drafts only.** These are prepared from your Finance and Client 360 data. A person reviews and sends everything - "
-            "nothing is sent automatically. " + (f"✨ {ai.label()} is connected, so you can polish any draft." if ai.available()
-                                                   else "Drafts use built-in templates. " + ai.setup_hint()))
     tabs = st.tabs(["💰 Billing", "📞 Follow-ups", "✉️ Overdue mail", "🔁 Renewal prep", "📈 Upsell plan", "🧠 Upsell intelligence", "📬 Client replies"])
     inv = with_labels(db.invoices_df())
     inv["not_paid_reason"] = inv.not_paid_reason.fillna("")
