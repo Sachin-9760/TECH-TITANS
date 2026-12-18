@@ -1661,12 +1661,15 @@ def page_admin():
 # ------------------------------------------------------------------ login gate
 def auth_gate():
     hdr = st.empty()
+    _poornah_logo = os.path.join(os.path.dirname(__file__), "poornah_logo.jpg")
     with hdr.container():
-        if os.path.exists(_logo):
+        if os.path.exists(_poornah_logo):
+            _, mid, _ = st.columns([1.3, 1, 1.3])
+            mid.image(_poornah_logo, width="stretch")
+        elif os.path.exists(_logo):
             _, mid, _ = st.columns([1.4, 1, 1.4])
             mid.image(_logo, width="stretch")
-        st.markdown("<h1 style='text-align:center;margin-top:0.5rem'>Central Client Management Platform</h1>"
-                    "<p style='text-align:center;color:#64748B;margin-bottom:1.25rem'>One place for every client — finance, ops, onboarding &amp; communication.</p>",
+        st.markdown("<p style='text-align:center;color:#64748B;margin-bottom:1.25rem'>One place for every client — finance, ops, onboarding &amp; communication.</p>",
                     unsafe_allow_html=True)
     if db.q("SELECT COUNT(*) n FROM users").n[0] == 0:
         st.info("First-time setup: create the first **admin** account. You can add everyone else from Admin → Users.")
